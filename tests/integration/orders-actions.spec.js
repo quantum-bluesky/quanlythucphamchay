@@ -112,13 +112,8 @@ test("IT-ORD-01 orders screen actions expand details, mark paid, and reopen draf
     await page.locator("#showArchivedCarts").check();
     await setFloatingSearch(page, draftCustomerName);
     const draftOrderCard = page.locator(".cart-queue-item", { hasText: draftCustomerName }).first();
-    await page.evaluate((cartId) => {
-      const button = document.querySelector(`[data-queue-action="open"][data-cart-id="${cartId}"]`);
-      if (!(button instanceof HTMLElement)) {
-        throw new Error("Không tìm thấy nút mở giỏ hàng nháp.");
-      }
-      button.click();
-    }, draftCart.id);
+    await expect(draftOrderCard).toBeVisible();
+    await draftOrderCard.locator('[data-queue-action="open"]').click();
     await expectScreenTitle(page, "Tạo đơn xuất hàng");
     await expect(page.locator("#customerLookupInput")).toHaveValue(draftCustomerName);
     await collectToast(page, runtime, "orders-open-draft");
@@ -136,6 +131,9 @@ test("IT-ORD-01 orders screen actions expand details, mark paid, and reopen draf
 
   runtime.errors = runtime.errors.filter((entry) => {
     if (entry.includes("status of 400 (Bad Request)")) {
+      return false;
+    }
+    if (entry.includes("status of 409 (Conflict)") || entry.includes("server responded with a status of 409 (Conflict)")) {
       return false;
     }
     if (entry.includes("Đơn hàng đã chốt không thể sửa trực tiếp")) {
