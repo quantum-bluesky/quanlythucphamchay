@@ -1,5 +1,5 @@
 {
-  "version": "3.13.0",
+  "version": "3.14.0",
   "server": {
     "host": "0.0.0.0",
     "port": 4000
@@ -27,7 +27,8 @@
         "procurement_batch_manage",
         "order_batch_manage",
         "bulk_order_create",
-        "bulk_order_commit"
+        "bulk_order_commit",
+        "inventory_adjust_manage"
       ]
     }
   ],
