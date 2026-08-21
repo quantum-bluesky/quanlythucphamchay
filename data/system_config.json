@@ -18,23 +18,40 @@
       "username": "user",
       "password": "user12345",
       "permissions": [
-        "bulk_order_create",
-        "bulk_order_commit"
+        "bulk_order_commit",
+        "bulk_order_create"
       ]
     },
     {
       "username": "bizmanager",
       "password": "biz12345",
       "permissions": [
-        "procurement_batch_manage",
-        "order_batch_manage",
-        "bulk_order_create",
         "bulk_order_commit",
+        "bulk_order_create",
+        "document_cancel_approve",
         "inventory_adjust_manage",
-        "document_cancel_approve"
+        "order_batch_manage",
+        "procurement_batch_manage"
       ]
     }
   ],
+  "debug": {
+    "sync_state": true
+  },
+  "pagination": {
+    "items_per_page": 20,
+    "documents_per_page": 20
+  },
+  "procurement": {
+    "batch_planner_enabled": true,
+    "batch_lock_timeout_minutes": 180,
+    "allow_daily_quick_shortage_flow": true,
+    "required_login_for_batch_mode": true,
+    "planner_manager_usernames": [
+      "bizmanager",
+      "masteradmin"
+    ]
+  },
   "mail": {
     "enabled": false,
     "smtp_host": "",
@@ -49,32 +66,18 @@
   },
   "public_web": {
     "banner_url": "",
-    "theme_color": "#4caf50"
+    "theme_color": "#4caf50",
+    "thumbnail_size_mobile": 120,
+    "thumbnail_size_pc": 180
   },
   "zalo_login": {
-    "app_id": "123",
-    "secret_key": "123",
-    "mock_test_mode": true,
+    "app_id": "4210084145433077581",
+    "secret_key": "v7lBc0Cr16gDSUP4v9dA",
+    "mock_test_mode": false,
     "require_zalo_login": true,
-    "seller_zalo_url": "https://zalo.me/",
+    "require_zalo_group_to_order": false,
+    "seller_zalo_url": "https://zalo.me/0987862241",
     "order_note_shipping": "Chưa bao gồm chi phí vận chuyển",
     "zalo_confirm_template": "Chào shop, mình vừa đặt đơn hàng trên web. Mã đơn: {order_id}. Nhờ shop kiểm tra và xác nhận đơn giúp mình nhé!"
-  },
-  "debug": {
-    "sync_state": true
-  },
-  "procurement": {
-    "batch_planner_enabled": true,
-    "batch_lock_timeout_minutes": 180,
-    "allow_daily_quick_shortage_flow": true,
-    "required_login_for_batch_mode": true,
-    "planner_manager_usernames": [
-      "masteradmin",
-      "bizmanager"
-    ]
-  },
-  "pagination": {
-    "items_per_page": 20,
-    "documents_per_page": 20
   }
 }
