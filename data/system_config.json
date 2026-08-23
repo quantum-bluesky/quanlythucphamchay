@@ -4,6 +4,7 @@
     "host": "0.0.0.0",
     "port": 4000
   },
+  "admin_path": "qlht",
   "EnableLogin": true,
   "EnableMultiuserConflictCheck": false,
   "EnableAdminLockedEdit": false,
