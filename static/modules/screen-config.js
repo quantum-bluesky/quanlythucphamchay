@@ -389,6 +389,21 @@ export const SCREEN_HELP = {
       { menu: "reports", label: "Quay lại báo cáo" },
     ],
   },
+  operations: {
+    title: "Portal Vận hành (Pha 2)",
+    overview: "Màn hình dành cho Master Admin để dán danh sách nhanh, tải file CSV/JSON, đối soát món mới/cập nhật cùng cảnh báo giá trước khi phê duyệt đẩy lên server.",
+    steps: [
+      "Dán danh sách sản phẩm theo định dạng `Tên món | ĐVT | Giá nhập | Giá bán | Danh mục`, dán mảng JSON hoặc chọn file `.csv` / `.json`.",
+      "Bấm `Phân tích & Thẩm định` để hệ thống đối chiếu trực tiếp với dữ liệu trên server và hiển thị bảng phân loại Mới / Cập nhật cùng các cảnh báo rủi ro (giá bán < giá nhập, biến động giá >= 30%).",
+      "Rà soát kỹ bảng thẩm định, nhập ghi chú đợt vận hành nếu cần rồi bấm `Phê duyệt & Đẩy lên Server` để ghi dữ liệu và lưu nhật ký batch.",
+      DESKTOP_MENU_HINT,
+      MOBILE_FLOATING_HINT,
+    ],
+    related: [
+      { menu: "products", label: "Xem danh sách sản phẩm" },
+      { menu: "admin", label: "Mở Master Admin" },
+    ],
+  },
   about: {
     title: "About ứng dụng",
     overview: "Màn này hiển thị phiên bản app đang chạy và vài thông tin hệ thống cơ bản để đối chiếu nhanh.",
@@ -463,6 +478,10 @@ export const SCREEN_META = {
   admin: {
     title: "Master Admin",
     subtitle: "Quản trị dữ liệu master, backup và restore hệ thống.",
+  },
+  operations: {
+    title: "Portal Vận hành (Pha 2)",
+    subtitle: "Nhập liệu nhanh, thẩm định đối soát mới/cập nhật, cảnh báo giá và phê duyệt hàng loạt.",
   },
   about: {
     title: "About ứng dụng",

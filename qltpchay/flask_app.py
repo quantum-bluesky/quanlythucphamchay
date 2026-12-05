@@ -1608,6 +1608,84 @@ def create_app(
             "summary": store.get_summary(),
         })
 
+    # Pha 2: Manager Operations Portal endpoints
+    @app.post("/api/admin/operations/preview")
+    @app.post(f"{admin_path}/api/admin/operations/preview")
+    def preview_operations_portal():
+        auth_error = require_admin_session()
+        if auth_error is not None:
+            return auth_error
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Dữ liệu JSON không hợp lệ."}), 400
+        try:
+            op_type = str(payload.get("operation_type") or "products").strip().lower()
+            import_format = str(payload.get("format") or "json").strip().lower()
+            if import_format == "json":
+                records = payload.get("records", [])
+            elif import_format == "csv":
+                records = _parse_master_csv_records(
+                    "products",
+                    str(payload.get("content") or ""),
+                )
+            else:
+                raise ValueError("Định dạng dữ liệu không hợp lệ. Chỉ hỗ trợ json/csv.")
+            store = current_app.extensions["qltpchay.store"]
+            preview = store.preview_operations_batch(records, operation_type=op_type)
+        except ValueError as error:
+            return jsonify({"error": str(error)}), 400
+        return jsonify(preview)
+
+    @app.post("/api/admin/operations/commit")
+    @app.post(f"{admin_path}/api/admin/operations/commit")
+    def commit_operations_portal():
+        auth_error = require_admin_session()
+        if auth_error is not None:
+            return auth_error
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Dữ liệu JSON không hợp lệ."}), 400
+        try:
+            op_type = str(payload.get("operation_type") or "products").strip().lower()
+            import_format = str(payload.get("format") or "json").strip().lower()
+            if import_format == "json":
+                records = payload.get("records", [])
+            elif import_format == "csv":
+                records = _parse_master_csv_records(
+                    "products",
+                    str(payload.get("content") or ""),
+                )
+            else:
+                raise ValueError("Định dạng dữ liệu không hợp lệ. Chỉ hỗ trợ json/csv.")
+            note = str(payload.get("note") or "").strip()
+            store = current_app.extensions["qltpchay.store"]
+            committed = store.commit_operations_batch(
+                records,
+                operation_type=op_type,
+                actor=current_actor_name(),
+                note=note,
+            )
+        except ValueError as error:
+            return jsonify({"error": str(error)}), 400
+        return jsonify({
+            "message": f"Đã thực thi đợt vận hành {committed['batch_code']}.",
+            **committed,
+        })
+
+    @app.get("/api/admin/operations/history")
+    @app.get(f"{admin_path}/api/admin/operations/history")
+    def get_operations_portal_history():
+        auth_error = require_admin_session()
+        if auth_error is not None:
+            return auth_error
+        raw_limit = request.args.get("limit", "30")
+        try:
+            limit = int(raw_limit)
+        except ValueError:
+            limit = 30
+        store = current_app.extensions["qltpchay.store"]
+        return jsonify({"history": store.list_operations_batch_history(limit=limit)})
+
     @app.post("/api/admin/restore")
     @app.post(f"{admin_path}/api/admin/restore")
     def restore_database():

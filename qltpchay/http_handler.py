@@ -793,6 +793,19 @@ def create_handler(store, admin_sessions, system_config: dict | None = None):
                     )
                     return
 
+                # Pha 2: Manager Operations Portal history
+                if route == "/api/admin/operations/history":
+                    query = parse_qs(parsed.query)
+                    try:
+                        limit = int(query.get("limit", ["30"])[0])
+                    except ValueError:
+                        limit = 30
+                    self._send_json(
+                        HTTPStatus.OK,
+                        {"history": store.list_operations_batch_history(limit=limit)},
+                    )
+                    return
+
                 if route == "/api/admin/backup":
                     backup_path = store.create_database_backup()
                     self._send_binary_file(
@@ -1257,6 +1270,59 @@ def create_handler(store, admin_sessions, system_config: dict | None = None):
                                 "message": "Đã import dữ liệu master.",
                                 "result": result,
                                 "summary": store.get_summary(),
+                            },
+                        )
+                    except ValueError as exc:
+                        self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                    return
+
+                # Pha 2: Manager Operations Portal preview/commit
+                if route == "/api/admin/operations/preview":
+                    try:
+                        payload = self._read_json_body()
+                        op_type = str(payload.get("operation_type") or "products").strip().lower()
+                        import_format = str(payload.get("format") or "json").strip().lower()
+                        if import_format == "json":
+                            records = payload.get("records", [])
+                        elif import_format == "csv":
+                            records = self._parse_master_csv_records(
+                                "products",
+                                str(payload.get("content") or ""),
+                            )
+                        else:
+                            raise ValueError("Định dạng dữ liệu không hợp lệ. Chỉ hỗ trợ json/csv.")
+                        preview = store.preview_operations_batch(records, operation_type=op_type)
+                        self._send_json(HTTPStatus.OK, preview)
+                    except ValueError as exc:
+                        self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                    return
+
+                if route == "/api/admin/operations/commit":
+                    try:
+                        payload = self._read_json_body()
+                        op_type = str(payload.get("operation_type") or "products").strip().lower()
+                        import_format = str(payload.get("format") or "json").strip().lower()
+                        if import_format == "json":
+                            records = payload.get("records", [])
+                        elif import_format == "csv":
+                            records = self._parse_master_csv_records(
+                                "products",
+                                str(payload.get("content") or ""),
+                            )
+                        else:
+                            raise ValueError("Định dạng dữ liệu không hợp lệ. Chỉ hỗ trợ json/csv.")
+                        note = str(payload.get("note") or "").strip()
+                        committed = store.commit_operations_batch(
+                            records,
+                            operation_type=op_type,
+                            actor=self._get_current_actor_name(),
+                            note=note,
+                        )
+                        self._send_json(
+                            HTTPStatus.OK,
+                            {
+                                "message": f"Đã thực thi đợt vận hành {committed['batch_code']}.",
+                                **committed,
                             },
                         )
                     except ValueError as exc:

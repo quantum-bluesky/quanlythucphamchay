@@ -105,6 +105,7 @@
         <button type="button" class="menu-button" data-menu="history">12. Khôi phục</button>
         <button type="button" class="menu-button" data-menu="admin">13. Admin</button>
         <button type="button" class="menu-button" data-menu="public-web-config">14. Cấu hình Web</button>
+        <button type="button" class="menu-button" data-menu="operations">15. Vận hành</button>
       </div>
     </nav>
 
@@ -1341,6 +1342,80 @@
             <!-- Rendered by JS -->
           </tbody>
         </table>
+      </section>
+    </section>
+
+    <section class="view-section" data-menu-section="operations" id="operationsSection">
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="panel-kicker">Pha 2 · Manager Operations Portal</p>
+            <h2>Nhập liệu &amp; Thẩm định hàng loạt</h2>
+          </div>
+          <span class="badge">Master Admin</span>
+        </div>
+        <p class="empty-note" style="margin-top: 0;">
+          Dán danh sách sản phẩm theo dòng (<code>Tên món | ĐVT | Giá nhập | Giá bán | Danh mục</code>), dán JSON array, hoặc chọn file <code>.csv</code> / <code>.json</code> để đối soát trước khi đẩy lên hệ thống.
+        </p>
+        <div class="form-grid" style="margin-top: 10px;">
+          <label class="field-group" style="grid-column: 1 / -1;">
+            <span>Nội dung nhập liệu nhanh</span>
+            <textarea id="operationsRawInput" rows="6" placeholder="Ví dụ:&#10;Bánh bao chay (có nhân) | dây | 45000 | 55000 | Đồ chay đông lạnh&#10;Hạt đậu gà (500g) | gói | 28000 | 35000 | Đồ chay khô"></textarea>
+          </label>
+          <label class="field-group">
+            <span>Hoặc tải file (.csv / .json)</span>
+            <input type="file" id="operationsFileInput" accept=".csv,.json,.txt" />
+          </label>
+          <label class="field-group">
+            <span>Ghi chú đợt vận hành</span>
+            <input type="text" id="operationsBatchNote" placeholder="Ví dụ: Cập nhật bảng giá tháng 12" />
+          </label>
+        </div>
+        <div class="action-row" style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="primary-button" id="operationsPreviewBtn">Phân tích &amp; Thẩm định</button>
+          <button type="button" class="ghost-button" id="operationsClearBtn">Xóa nháp</button>
+        </div>
+      </section>
+
+      <section class="panel" id="operationsStagingPanel" hidden>
+        <div class="panel-heading">
+          <div>
+            <p class="panel-kicker">Staging Grid &amp; Risk Flags</p>
+            <h2>Bảng thẩm định đối soát</h2>
+          </div>
+          <button type="button" class="primary-button" id="operationsCommitBtn">Phê duyệt &amp; Đẩy lên Server</button>
+        </div>
+        <div id="operationsPreviewSummary" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;"></div>
+        <div id="operationsWarningsBox" class="warning-banner" hidden style="margin-bottom: 12px;"></div>
+        <div class="table-wrap" style="overflow-x: auto;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+            <thead>
+              <tr style="border-bottom: 1px solid var(--border-color, #ddd); text-align: left;">
+                <th style="padding: 8px;">#</th>
+                <th style="padding: 8px;">Loại</th>
+                <th style="padding: 8px;">Tên sản phẩm</th>
+                <th style="padding: 8px;">ĐVT</th>
+                <th style="padding: 8px;">Giá nhập</th>
+                <th style="padding: 8px;">Giá bán</th>
+                <th style="padding: 8px;">Cảnh báo</th>
+              </tr>
+            </thead>
+            <tbody id="operationsStagingTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="panel-kicker">Batch History Log</p>
+            <h2>Nhật ký đợt vận hành</h2>
+          </div>
+          <button type="button" class="ghost-button compact-button" id="operationsHistoryRefreshBtn">Tải lại</button>
+        </div>
+        <div id="operationsHistoryList" class="stack-list">
+          <p class="empty-note">Chưa có đợt vận hành nào được ghi nhận.</p>
+        </div>
       </section>
     </section>
 

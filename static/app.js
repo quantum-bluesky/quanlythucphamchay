@@ -8431,3 +8431,207 @@ document.getElementById('publicHomeBtn')?.addEventListener('click', (e) => {
   }
   window.location.href = target;
 });
+
+// Pha 2: Manager Operations Portal controller
+(() => {
+  const rawInput = document.getElementById("operationsRawInput");
+  const fileInput = document.getElementById("operationsFileInput");
+  const noteInput = document.getElementById("operationsBatchNote");
+  const previewBtn = document.getElementById("operationsPreviewBtn");
+  const clearBtn = document.getElementById("operationsClearBtn");
+  const stagingPanel = document.getElementById("operationsStagingPanel");
+  const summaryEl = document.getElementById("operationsPreviewSummary");
+  const warningsBox = document.getElementById("operationsWarningsBox");
+  const tableBody = document.getElementById("operationsStagingTableBody");
+  const commitBtn = document.getElementById("operationsCommitBtn");
+  const historyRefreshBtn = document.getElementById("operationsHistoryRefreshBtn");
+  const historyListEl = document.getElementById("operationsHistoryList");
+
+  if (!rawInput || !previewBtn || !stagingPanel || !tableBody || !commitBtn || !historyListEl) {
+    return;
+  }
+
+  let stagedPayload = null;
+
+  function parseOperationsInput(rawText) {
+    const trimmed = String(rawText || "").trim();
+    if (!trimmed) {
+      throw new Error("Vui lòng nhập nội dung hoặc chọn file trước khi thẩm định.");
+    }
+    if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
+      const parsed = JSON.parse(trimmed);
+      const records = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.records) ? parsed.records : []);
+      if (!records.length) {
+        throw new Error("JSON không chứa danh sách sản phẩm hợp lệ.");
+      }
+      return { format: "json", records };
+    }
+    const firstLine = trimmed.split(/\r?\n/)[0] || "";
+    if (firstLine.includes(",") && !firstLine.includes("|") && !firstLine.includes("\t")) {
+      return { format: "csv", content: trimmed };
+    }
+    const lines = trimmed
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const records = lines.map((line) => {
+      const parts = (line.includes("|") ? line.split("|") : line.split("\t")).map((p) => p.trim());
+      return {
+        name: parts[0] || "",
+        unit: parts[1] || "gói",
+        price: Number(String(parts[2] || "0").replace(/[^\d.-]/g, "")) || 0,
+        sale_price: Number(String(parts[3] || "0").replace(/[^\d.-]/g, "")) || 0,
+        category: parts[4] || "Đồ chay",
+      };
+    });
+    return { format: "json", records };
+  }
+
+  function renderPreview(preview) {
+    stagingPanel.hidden = false;
+    summaryEl.innerHTML = [
+      `<span class="badge">Tổng: ${Number(preview.total_input || 0)}</span>`,
+      `<span class="badge">Món mới: ${Number(preview.new_count || 0)}</span>`,
+      `<span class="badge">Cập nhật: ${Number(preview.update_count || 0)}</span>`,
+      `<span class="badge">Cảnh báo: ${Number(preview.warning_count || 0)}</span>`,
+    ].join("");
+
+    const warnings = Array.isArray(preview.warnings) ? preview.warnings : [];
+    if (warnings.length) {
+      warningsBox.hidden = false;
+      warningsBox.innerHTML = `<strong>Cảnh báo rủi ro (${warnings.length}):</strong><ul style="margin:6px 0 0 18px;">${warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join("")}</ul>`;
+    } else {
+      warningsBox.hidden = true;
+      warningsBox.innerHTML = "";
+    }
+
+    const items = Array.isArray(preview.items) ? preview.items : [];
+    tableBody.innerHTML = items.map((item) => {
+      const actionLabel = item.action === "new"
+        ? "Mới"
+        : (item.action === "skip" ? "Bỏ qua" : (item.action === "restore" ? "Khôi phục" : "Cập nhật"));
+      const priceText = item.old_price != null && Number(item.old_price) !== Number(item.price)
+        ? `${formatMoney(item.old_price)} → ${formatMoney(item.price)}`
+        : formatMoney(item.price || 0);
+      const saleText = item.old_sale_price != null && Number(item.old_sale_price) !== Number(item.sale_price)
+        ? `${formatMoney(item.old_sale_price)} → ${formatMoney(item.sale_price)}`
+        : formatMoney(item.sale_price || 0);
+      const itemWarns = Array.isArray(item.warnings) && item.warnings.length
+        ? item.warnings.map((w) => escapeHtml(w)).join("<br>")
+        : "—";
+      return `
+        <tr style="border-bottom: 1px solid var(--border-color, #eee);">
+          <td style="padding: 8px;">${Number(item.index || 0)}</td>
+          <td style="padding: 8px;"><span class="badge">${escapeHtml(actionLabel)}</span></td>
+          <td style="padding: 8px;">${escapeHtml(item.name || "")}</td>
+          <td style="padding: 8px;">${escapeHtml(item.unit || "")}</td>
+          <td style="padding: 8px;">${escapeHtml(priceText)}</td>
+          <td style="padding: 8px;">${escapeHtml(saleText)}</td>
+          <td style="padding: 8px; color: ${item.warnings?.length ? "#b42318" : "inherit"};">${itemWarns}</td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  async function loadOperationsHistory() {
+    if (!state.admin?.isAdmin) return;
+    try {
+      const data = await apiRequest("/api/admin/operations/history?limit=20", { sessionActivity: "passive" });
+      const rows = Array.isArray(data.history) ? data.history : [];
+      if (!rows.length) {
+        historyListEl.innerHTML = '<p class="empty-note">Chưa có đợt vận hành nào được ghi nhận.</p>';
+        return;
+      }
+      historyListEl.innerHTML = rows.map((row) => `
+        <article class="list-card">
+          <div class="list-card-header">
+            <strong>${escapeHtml(row.batch_code)}</strong>
+            <span class="badge">${escapeHtml(row.actor || "admin")}</span>
+          </div>
+          <p class="empty-note" style="margin: 4px 0;">
+            Tổng: ${Number(row.total_items || 0)} | Tạo mới: ${Number(row.created_count || 0)} | Cập nhật: ${Number(row.updated_count || 0)} | Cảnh báo: ${Number(row.warnings_count || 0)}
+          </p>
+          ${row.note ? `<p style="margin: 4px 0;">Ghi chú: ${escapeHtml(row.note)}</p>` : ""}
+          <p class="empty-note" style="margin: 4px 0 0;">${escapeHtml(String(row.created_at || "").replace("T", " ").slice(0, 19))}</p>
+        </article>
+      `).join("");
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  fileInput?.addEventListener("change", async () => {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+    try {
+      rawInput.value = await readFileAsText(file);
+      showToast(`Đã nạp file ${file.name}`);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  clearBtn?.addEventListener("click", () => {
+    rawInput.value = "";
+    if (fileInput) fileInput.value = "";
+    if (noteInput) noteInput.value = "";
+    stagedPayload = null;
+    stagingPanel.hidden = true;
+    tableBody.innerHTML = "";
+  });
+
+  previewBtn.addEventListener("click", async () => {
+    try {
+      const parsed = parseOperationsInput(rawInput.value);
+      const preview = await apiRequest("/api/admin/operations/preview", {
+        method: "POST",
+        body: JSON.stringify({ operation_type: "products", ...parsed }),
+      });
+      stagedPayload = parsed;
+      renderPreview(preview);
+      showToast("Đã phân tích và thẩm định dữ liệu.");
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  commitBtn.addEventListener("click", async () => {
+    if (!stagedPayload) {
+      showToast("Vui lòng chạy Phân tích & Thẩm định trước khi đẩy.", true);
+      return;
+    }
+    if (!window.confirm("Xác nhận phê duyệt và đẩy đợt dữ liệu này lên hệ thống?")) {
+      return;
+    }
+    try {
+      const res = await apiRequest("/api/admin/operations/commit", {
+        method: "POST",
+        body: JSON.stringify({
+          operation_type: "products",
+          note: noteInput?.value || "",
+          ...stagedPayload,
+        }),
+      });
+      showToast(res.message || "Đã thực thi đợt vận hành.");
+      stagedPayload = null;
+      stagingPanel.hidden = true;
+      await loadOperationsHistory();
+      if (typeof syncStateFromServer === "function") {
+        await syncStateFromServer({ silent: true });
+      }
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  historyRefreshBtn?.addEventListener("click", () => {
+    void loadOperationsHistory();
+  });
+
+  document.addEventListener("click", (event) => {
+    if (event.target.closest('[data-menu="operations"]')) {
+      void loadOperationsHistory();
+    }
+  });
+})();
+

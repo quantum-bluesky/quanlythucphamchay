@@ -618,6 +618,25 @@ class InventoryStore:
                 
                 CREATE INDEX IF NOT EXISTS idx_product_unit_conversion_product
                 ON product_unit_conversion(product_id, is_active);
+
+                -- Pha 2: Manager Operations Portal batch history
+                CREATE TABLE IF NOT EXISTS operations_batch_logs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    batch_code TEXT NOT NULL UNIQUE,
+                    operation_type TEXT NOT NULL DEFAULT 'products',
+                    actor TEXT NOT NULL DEFAULT '',
+                    note TEXT NOT NULL DEFAULT '',
+                    total_items INTEGER NOT NULL DEFAULT 0,
+                    created_count INTEGER NOT NULL DEFAULT 0,
+                    updated_count INTEGER NOT NULL DEFAULT 0,
+                    skipped_count INTEGER NOT NULL DEFAULT 0,
+                    warnings_count INTEGER NOT NULL DEFAULT 0,
+                    summary_json TEXT NOT NULL DEFAULT '{}',
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_operations_batch_logs_created
+                ON operations_batch_logs(created_at DESC, id DESC);
                 """
             )
             columns = {
@@ -13009,6 +13028,262 @@ class InventoryStore:
             payload["actor"] = actor
         self.save_sync_state(payload)
         return summary
+
+    # Pha 2: Manager Operations Portal (Preview / Commit / History)
+    def preview_operations_batch(
+        self,
+        records: list[dict],
+        *,
+        operation_type: str = "products",
+    ) -> dict:
+        if not isinstance(records, list) or not records:
+            raise ValueError("Danh sách dữ liệu thẩm định không được để trống.")
+        if operation_type not in {"products"}:
+            raise ValueError("Loại thao tác vận hành không hợp lệ.")
+
+        existing_products = self.get_products(include_deleted=True)
+        by_global_id = {
+            str(p["global_id"]): p for p in existing_products if p.get("global_id")
+        }
+        by_id = {str(p["id"]): p for p in existing_products if p.get("id") is not None}
+        by_name = {
+            normalize_key(p.get("name")): p
+            for p in existing_products
+            if normalize_key(p.get("name"))
+        }
+
+        preview_items: list[dict] = []
+        warnings: list[str] = []
+        new_count = 0
+        update_count = 0
+        skip_count = 0
+
+        for idx, rec in enumerate(records, start=1):
+            if not isinstance(rec, dict):
+                skip_count += 1
+                warnings.append(f"Mục #{idx}: Định dạng bản ghi không hợp lệ.")
+                continue
+
+            name = str(rec.get("name") or "").strip()
+            if not name:
+                skip_count += 1
+                warnings.append(f"Mục #{idx}: Thiếu tên sản phẩm.")
+                preview_items.append({
+                    "index": idx,
+                    "action": "skip",
+                    "name": "",
+                    "unit": str(rec.get("unit") or "").strip(),
+                    "category": str(rec.get("category") or "").strip(),
+                    "price": 0.0,
+                    "sale_price": 0.0,
+                    "old_price": None,
+                    "old_sale_price": None,
+                    "current_stock": 0.0,
+                    "warnings": ["Thiếu tên sản phẩm"],
+                })
+                continue
+
+            match = None
+            rec_gid = str(rec.get("global_id") or "").strip()
+            rec_id = rec.get("id")
+            if rec_gid and rec_gid in by_global_id:
+                match = by_global_id[rec_gid]
+            elif rec_id is not None and str(rec_id).strip() in by_id:
+                match = by_id[str(rec_id).strip()]
+            elif normalize_key(name) in by_name:
+                match = by_name[normalize_key(name)]
+
+            try:
+                price = float(rec.get("price") or 0)
+            except (TypeError, ValueError):
+                price = 0.0
+            try:
+                sale_price = float(rec.get("sale_price") or 0)
+            except (TypeError, ValueError):
+                sale_price = 0.0
+
+            unit = str(rec.get("unit") or (match.get("unit") if match else "gói")).strip() or "gói"
+            category = str(
+                rec.get("category") or (match.get("category") if match else "Đồ chay")
+            ).strip() or "Đồ chay"
+
+            item_warnings: list[str] = []
+            if price > 0 and sale_price > 0 and sale_price < price:
+                msg = f"[{name}] Giá bán ({sale_price:,.0f}đ) thấp hơn giá nhập ({price:,.0f}đ)!"
+                warnings.append(msg)
+                item_warnings.append(msg)
+
+            if match:
+                update_count += 1
+                old_price = float(match.get("price") or 0)
+                old_sale = float(match.get("sale_price") or 0)
+                old_stock = float(match.get("current_stock") or match.get("stock") or 0)
+
+                if old_price > 0 and price > 0:
+                    diff_pct = abs(price - old_price) / old_price * 100
+                    if diff_pct >= 30:
+                        msg = f"[{name}] Giá nhập thay đổi mạnh: {old_price:,.0f}đ -> {price:,.0f}đ ({diff_pct:.1f}%)"
+                        warnings.append(msg)
+                        item_warnings.append(msg)
+                if old_sale > 0 and sale_price > 0:
+                    diff_pct = abs(sale_price - old_sale) / old_sale * 100
+                    if diff_pct >= 30:
+                        msg = f"[{name}] Giá bán thay đổi mạnh: {old_sale:,.0f}đ -> {sale_price:,.0f}đ ({diff_pct:.1f}%)"
+                        warnings.append(msg)
+                        item_warnings.append(msg)
+
+                preview_items.append({
+                    "index": idx,
+                    "action": "restore" if match.get("is_deleted") else "update",
+                    "id": match.get("id"),
+                    "global_id": match.get("global_id"),
+                    "name": name,
+                    "unit": unit,
+                    "category": category,
+                    "old_price": old_price,
+                    "price": price if price > 0 else old_price,
+                    "old_sale_price": old_sale,
+                    "sale_price": sale_price if sale_price > 0 else old_sale,
+                    "current_stock": old_stock,
+                    "warnings": item_warnings,
+                })
+            else:
+                new_count += 1
+                preview_items.append({
+                    "index": idx,
+                    "action": "new",
+                    "id": None,
+                    "global_id": rec_gid or None,
+                    "name": name,
+                    "unit": unit,
+                    "category": category,
+                    "old_price": None,
+                    "price": price,
+                    "old_sale_price": None,
+                    "sale_price": sale_price,
+                    "current_stock": 0.0,
+                    "warnings": item_warnings,
+                })
+
+        return {
+            "operation_type": operation_type,
+            "total_input": len(records),
+            "new_count": new_count,
+            "update_count": update_count,
+            "skip_count": skip_count,
+            "warning_count": len(warnings),
+            "items": preview_items,
+            "warnings": warnings,
+        }
+
+    def commit_operations_batch(
+        self,
+        records: list[dict],
+        *,
+        operation_type: str = "products",
+        actor: str = "",
+        note: str = "",
+    ) -> dict:
+        preview = self.preview_operations_batch(records, operation_type=operation_type)
+        result = self.import_master_data("products", records, actor=actor)
+        batch_code = f"OP-{datetime.now().strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}"
+        created_at = utc_now_iso()
+        clean_note = str(note or "").strip()
+        summary_payload = {
+            "new_count": preview["new_count"],
+            "update_count": preview["update_count"],
+            "skip_count": preview["skip_count"],
+            "warnings": preview["warnings"],
+        }
+
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO operations_batch_logs (
+                    batch_code, operation_type, actor, note,
+                    total_items, created_count, updated_count, skipped_count, warnings_count,
+                    summary_json, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    batch_code,
+                    operation_type,
+                    actor,
+                    clean_note,
+                    int(preview["total_input"]),
+                    int(result.get("created", 0)),
+                    int(result.get("updated", 0)),
+                    int(result.get("skipped", 0)),
+                    int(preview["warning_count"]),
+                    json.dumps(summary_payload, ensure_ascii=False),
+                    created_at,
+                ),
+            )
+            connection.execute(
+                """
+                INSERT INTO audit_logs(entity_type, entity_id, entity_name, action, actor, message, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    "operations_batch",
+                    batch_code,
+                    batch_code,
+                    "commit",
+                    actor,
+                    (
+                        f"Đợt vận hành {batch_code}: tạo mới {result.get('created', 0)}, "
+                        f"cập nhật {result.get('updated', 0)}, bỏ qua {result.get('skipped', 0)}."
+                    ),
+                    created_at,
+                ),
+            )
+
+        return {
+            "batch_code": batch_code,
+            "result": result,
+            "preview": preview,
+            "warnings": preview["warnings"],
+            "summary": self.get_summary(),
+            "created_at": created_at,
+        }
+
+    def list_operations_batch_history(self, limit: int = 30) -> list[dict]:
+        safe_limit = max(1, min(int(limit or 30), 200))
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT id, batch_code, operation_type, actor, note,
+                       total_items, created_count, updated_count, skipped_count, warnings_count,
+                       summary_json, created_at
+                FROM operations_batch_logs
+                ORDER BY id DESC
+                LIMIT ?
+                """,
+                (safe_limit,),
+            ).fetchall()
+
+        history: list[dict] = []
+        for row in rows:
+            try:
+                summary_data = json.loads(row["summary_json"] or "{}")
+            except json.JSONDecodeError:
+                summary_data = {}
+            history.append({
+                "id": row["id"],
+                "batch_code": row["batch_code"],
+                "operation_type": row["operation_type"],
+                "actor": row["actor"],
+                "note": row["note"],
+                "total_items": row["total_items"],
+                "created_count": row["created_count"],
+                "updated_count": row["updated_count"],
+                "skipped_count": row["skipped_count"],
+                "warnings_count": row["warnings_count"],
+                "warnings": summary_data.get("warnings", []),
+                "created_at": row["created_at"],
+            })
+        return history
 
     def create_database_backup(self) -> Path:
         BACKUP_DIR.mkdir(parents=True, exist_ok=True)
