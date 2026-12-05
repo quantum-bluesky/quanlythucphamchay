@@ -1216,6 +1216,8 @@ function getPurchasesUi() {
       formatCurrency,
       formatDate,
       escapeHtml,
+      normalizeText,
+      getActiveSuppliers,
       getPriceWarningAlerts,
       renderPriceWarningMarkup,
       mobileQuery,
@@ -1521,7 +1523,8 @@ function fillSupplierForm(supplier = {}) {
 }
 
 function beginSupplierCreateFromPurchase() {
-  const pendingName = purchaseSupplierInput?.value?.trim() || "";
+  const rawPendingName = purchaseSupplierInput?.value?.trim() || "";
+  const pendingName = rawPendingName === "__new__" ? "" : rawPendingName;
   const existingSupplier = pendingName
     ? getActiveSuppliers().find((supplier) => normalizeText(supplier.name) === normalizeText(pendingName))
     : null;
@@ -4034,7 +4037,7 @@ function renderProcurementReviewPanel() {
     return;
   }
   procurementReviewPanel.hidden = false;
-
+  const activeSuppliers = getActiveSuppliers();
   procurementReviewPanel.innerHTML = `
     <div class="subheading">
       <div>
@@ -4054,6 +4057,11 @@ function renderProcurementReviewPanel() {
       (sum, item) => sum + Number(item.quantity || 0) * Number(item.unitCost || item.unit_cost || 0),
       0
     );
+    const currentSupplierName = String(purchase.supplierName || "").trim();
+    const currentExists = activeSuppliers.some((s) => normalizeText(s.name) === normalizeText(currentSupplierName));
+    const extraReviewOption = currentSupplierName && !currentExists
+      ? `<option value="${escapeHtml(currentSupplierName)}" selected>${escapeHtml(currentSupplierName)} (Hiện tại)</option>`
+      : "";
     return `
           <article class="report-card procurement-review-card" data-purchase-id="${escapeHtml(purchaseId)}">
             <div class="report-card-head">
@@ -4061,7 +4069,13 @@ function renderProcurementReviewPanel() {
               <span class="status-pill draft">Tạm tính ${escapeHtml(formatCurrency(purchaseTotal))}</span>
             </div>
             <div class="procurement-review-grid">
-              <label><span>Nhà cung cấp</span><input type="text" list="supplierOptions" value="${escapeHtml(purchase.supplierName || "")}" data-procurement-review-field="supplier" data-purchase-id="${escapeHtml(purchaseId)}"></label>
+              <label><span>Nhà cung cấp</span>
+                <select data-procurement-review-field="supplier" data-purchase-id="${escapeHtml(purchaseId)}" class="form-select">
+                  <option value="">-- Chọn nhà cung cấp --</option>
+                  ${extraReviewOption}
+                  ${activeSuppliers.map((s) => `<option value="${escapeHtml(s.name)}" ${normalizeText(s.name) === normalizeText(currentSupplierName) ? "selected" : ""}>${escapeHtml(s.name)}${s.phone ? ` - ${escapeHtml(s.phone)}` : ""}</option>`).join("")}
+                </select>
+              </label>
               <label><span>Giảm KM phiếu</span><input type="number" min="0" step="1000" value="${escapeHtml(purchase.discountAmount || 0)}" data-procurement-review-field="discount" data-purchase-id="${escapeHtml(purchaseId)}"></label>
               <label class="wide-field"><span>Ghi chú</span><input type="text" value="${escapeHtml(purchase.note || "")}" data-procurement-review-field="note" data-purchase-id="${escapeHtml(purchaseId)}"></label>
             </div>
@@ -4106,6 +4120,7 @@ function renderProcurementExtraPanel(canEditBatch) {
     return;
   }
   procurementExtraPanel.hidden = false;
+  const activeSuppliers = getActiveSuppliers();
   const extraRows = Array.isArray(state.procurementPlanner.extraRows) ? state.procurementPlanner.extraRows : [];
   const bodyHidden = !state.procurementPlanner.extraExpanded;
   const extraSearchTerm = String(state.procurementPlanner.extraSearchTerm || "");
@@ -4141,7 +4156,12 @@ function renderProcurementExtraPanel(canEditBatch) {
       const inputBlock = isSelected ? `
               <div data-price-warning-group data-price-warning-mode="edit">
                 <div class="procurement-input-grid">
-                  <label><span>Nhà cung cấp</span><input type="text" list="supplierOptions" value="${escapeHtml(selectedRow?.supplierName || "")}" data-procurement-extra-field="supplierName" data-product-id="${escapeHtml(candidate.productId)}"></label>
+                  <label><span>Nhà cung cấp</span>
+                    <select data-procurement-extra-field="supplierName" data-product-id="${escapeHtml(candidate.productId)}" class="form-select">
+                      <option value="">-- Chọn nhà cung cấp --</option>
+                      ${activeSuppliers.map((s) => `<option value="${escapeHtml(s.name)}" ${normalizeText(s.name) === normalizeText(selectedRow?.supplierName || "") ? "selected" : ""}>${escapeHtml(s.name)}${s.phone ? ` - ${escapeHtml(s.phone)}` : ""}</option>`).join("")}
+                    </select>
+                  </label>
                   <label><span>Số lượng</span><input type="number" min="0.01" step="0.01" value="${escapeHtml(selectedRow?.quantity || "1")}" data-procurement-extra-field="quantity" data-product-id="${escapeHtml(candidate.productId)}"></label>
                   <label class="desktop-only-field" data-price-warning-field="purchase"><span>Giá nhập</span><input type="number" min="0" step="1000" value="${escapeHtml(selectedRow?.unitCost || String(product?.price ?? 0))}" data-procurement-extra-field="unitCost" data-product-id="${escapeHtml(candidate.productId)}" data-price-warning-input="purchase"></label>
                   <label class="desktop-only-field"><span>Giảm KM</span><input type="number" min="0" step="1000" value="${escapeHtml(selectedRow?.discountAmount || "0")}" data-procurement-extra-field="discountAmount" data-product-id="${escapeHtml(candidate.productId)}"></label>
@@ -4318,6 +4338,7 @@ function renderProcurementPlanner() {
     return;
   }
 
+  const activeSuppliers = getActiveSuppliers();
   procurementPlannerList.innerHTML = mergePanelMarkup + visibleRows.map((row) => {
     const assignment = row.assignment || null;
     const selection = getProcurementSelection(row.product_id);
@@ -4337,7 +4358,12 @@ function renderProcurementPlanner() {
       ? `
         <div data-price-warning-group data-price-warning-mode="edit">
           <div class="procurement-input-grid">
-            <label><span>Nhà cung cấp</span><input type="text" list="supplierOptions" value="${escapeHtml(selection.supplierName || "")}" data-procurement-field="supplier" data-product-id="${escapeHtml(row.product_id)}"></label>
+            <label><span>Nhà cung cấp</span>
+              <select data-procurement-field="supplier" data-product-id="${escapeHtml(row.product_id)}" class="form-select">
+                <option value="">-- Chọn nhà cung cấp --</option>
+                ${activeSuppliers.map((s) => `<option value="${escapeHtml(s.name)}" ${normalizeText(s.name) === normalizeText(selection.supplierName || "") ? "selected" : ""}>${escapeHtml(s.name)}${s.phone ? ` - ${escapeHtml(s.phone)}` : ""}</option>`).join("")}
+              </select>
+            </label>
             <label><span>Số lượng</span><input type="number" min="0.01" step="0.01" value="${escapeHtml(selection.quantity || row.required_purchase || "")}" data-procurement-field="quantity" data-product-id="${escapeHtml(row.product_id)}"></label>
             <label class="desktop-only-field" data-price-warning-field="purchase"><span>Giá nhập</span><input type="number" min="0" step="1000" value="${escapeHtml(selection.unitCost || row.unit_cost || 0)}" data-procurement-field="unitCost" data-product-id="${escapeHtml(row.product_id)}" data-price-warning-input="purchase"></label>
             <label class="desktop-only-field"><span>Giảm KM</span><input type="number" min="0" step="1000" value="${escapeHtml(selection.discountAmount || 0)}" data-procurement-field="discountAmount" data-product-id="${escapeHtml(row.product_id)}"></label>
@@ -5562,19 +5588,50 @@ function renderSupplierOptions() {
     }
   });
   const allSuppliers = [...activeSuppliers, ...extraSupplierNames];
-  const originalIndexMap = new Map(allSuppliers.map((supplier, index) => [supplier.id || supplier.name, index]));
-  supplierOptions.innerHTML = allSuppliers
-    .slice()
-    .sort((left, right) => {
-      const leftPriority = priorityMap.get(normalizeText(left.name));
-      const rightPriority = priorityMap.get(normalizeText(right.name));
-      if (leftPriority !== undefined || rightPriority !== undefined) {
-        return (leftPriority ?? Number.MAX_SAFE_INTEGER) - (rightPriority ?? Number.MAX_SAFE_INTEGER);
-      }
-      return (originalIndexMap.get(left.id || left.name) || 0) - (originalIndexMap.get(right.id || right.name) || 0);
-    })
-    .map((supplier) => `<option value="${escapeHtml(supplier.name)}">${escapeHtml(supplier.name)}</option>`)
-    .join("");
+  const sortSuppliers = (list) => {
+    const originalIndexMap = new Map(list.map((supplier, index) => [supplier.id || supplier.name, index]));
+    return list
+      .slice()
+      .sort((left, right) => {
+        const leftPriority = priorityMap.get(normalizeText(left.name));
+        const rightPriority = priorityMap.get(normalizeText(right.name));
+        if (leftPriority !== undefined || rightPriority !== undefined) {
+          return (leftPriority ?? Number.MAX_SAFE_INTEGER) - (rightPriority ?? Number.MAX_SAFE_INTEGER);
+        }
+        return (originalIndexMap.get(left.id || left.name) || 0) - (originalIndexMap.get(right.id || right.name) || 0);
+      });
+  };
+  const sortedAllSuppliers = sortSuppliers(allSuppliers);
+  const sortedActiveSuppliers = sortSuppliers(activeSuppliers);
+
+  if (supplierOptions) {
+    supplierOptions.innerHTML = sortedAllSuppliers
+      .map((supplier) => `<option value="${escapeHtml(supplier.name)}">${escapeHtml(supplier.name)}</option>`)
+      .join("");
+  }
+
+  // #Issue 183 + #Issue 172: Render dropdown chọn NCC từ danh bạ, giữ rule không khóa khi phiếu đã hoàn tất/hủy
+  if (purchaseSupplierInput) {
+    const supplierEditable = canEditPurchaseSupplier(activePurchase);
+    const isSupplierInputLocked = Boolean(
+      activePurchase &&
+      (activePurchase.status === "ordered" || activePurchase._adminEditMode || isPurchaseStructureLockedByProcurementBatch(activePurchase))
+    );
+    const targetSupplierName = activePurchase?.supplierName || (supplierEditable ? state.pendingPurchaseSupplierName : "") || "";
+    const exists = sortedActiveSuppliers.some((s) => normalizeText(s.name) === normalizeText(targetSupplierName));
+    const extraOption = targetSupplierName && !exists
+      ? `<option value="${escapeHtml(targetSupplierName)}">${escapeHtml(targetSupplierName)} (Hiện tại)</option>`
+      : "";
+
+    purchaseSupplierInput.innerHTML = `
+      <option value="">-- Chọn nhà cung cấp --</option>
+      <option value="__new__">+ Thêm nhà cung cấp mới...</option>
+      ${extraOption}
+      ${sortedActiveSuppliers.map((s) => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name)}${s.phone ? ` - ${escapeHtml(s.phone)}` : ""}</option>`).join("")}
+    `;
+    purchaseSupplierInput.value = targetSupplierName;
+    purchaseSupplierInput.disabled = isSupplierInputLocked;
+  }
 }
 
 function renderProducts() {
@@ -7479,6 +7536,8 @@ registerSalesControllerEvents({
     formatCurrency,
     nowIso,
     syncPriceWarningGroup,
+    escapeHtml,
+    normalizeLookup,
   },
 });
 
@@ -7705,6 +7764,8 @@ registerPurchasesControllerEvents({
     nowIso,
     mobileQuery,
     syncPriceWarningGroup,
+    escapeHtml,
+    normalizeLookup,
   },
 });
 

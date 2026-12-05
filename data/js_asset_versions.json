@@ -1,9 +1,9 @@
 {
-  "app_version": "4.0.1",
+  "app_version": "4.1.0",
   "files": {
     "app.js": {
       "counter": 1,
-      "sha256": "10793cdd61231c33aedf4c06d39e2f7dd0a699b6e1c4e56607b2ddf4c5127ced"
+      "sha256": "0c6c86e9f03e3e0122e39ca26c13ce04b3bebff6cf5f32349eea21a3c4ae969d"
     },
     "bootstrap.js": {
       "counter": 1,
@@ -23,7 +23,7 @@
     },
     "modules/controllers/entities-controller.js": {
       "counter": 1,
-      "sha256": "7c1ed565a9d8203babfc1252a37155d8bda5b2706c9d2e04729aca0256c748a7"
+      "sha256": "c2b5dd2b1e64045ee2585314cc4d072b750fa77ccdb53e1843cfdbb513e86bff"
     },
     "modules/controllers/inventory-controller.js": {
       "counter": 1,
@@ -39,7 +39,7 @@
     },
     "modules/controllers/purchases-controller.js": {
       "counter": 1,
-      "sha256": "81ec616d4860bdaf909686502f801e6e401e0e551c79fa28a12a13d580f0edcb"
+      "sha256": "485fd8c6698b48d71b37c60546ccb5ba713589810869e2352c545f9b444a4952"
     },
     "modules/controllers/reports-admin-controller.js": {
       "counter": 1,
@@ -74,8 +74,8 @@
       "sha256": "8c204f19314c0d152e2c83016cef5b86b66cfa5a2614e970ad45bedcd72a6302"
     },
     "modules/screen-config.js": {
-      "counter": 2,
-      "sha256": "460eb041d511e749b55f2d06fa9858fa47bc92f7ef86422c59555e373d97d9d2"
+      "counter": 1,
+      "sha256": "ee9b7865c59ac43c527797fc6aef3431af65800133c8fc302013240d0e0a6cfd"
     },
     "modules/sync-runtime.js": {
       "counter": 1,
@@ -107,7 +107,7 @@
     },
     "modules/ui/purchases-ui.js": {
       "counter": 1,
-      "sha256": "20cc6cab869c9707991a91404b9fd1b41da063f2698137bf2ea0e1aae891bef0"
+      "sha256": "2ccfee9039a31fb81026c025c76bc2478c6230c5418ace78ab0a1e686f2b3304"
     },
     "modules/ui/reports-admin-ui.js": {
       "counter": 1,
