@@ -11,7 +11,30 @@ const {
 test("Issue 172: Select supplier when creating new purchase draft", async ({ page, request }) => {
   test.setTimeout(90000);
   const runtime = attachRuntimeTracking(page);
-  await autoLoginUserRequest(request);
+  const userCookie = await autoLoginUserRequest(request);
+  const timestamp = Date.now();
+  const now = new Date().toISOString();
+  const testSupplierName = `NCC Test Issue 172 Auto ${timestamp}`;
+  const testSupplier2 = `NCC Test Bam Tao Phieu ${timestamp}`;
+
+  // #Issue 183: Seed NCC vào danh bạ để chọn từ dropdown <select>
+  const stateResp = await request.get("./api/state?transaction_limit=16", { headers: { Cookie: userCookie } });
+  expect(stateResp.ok()).toBeTruthy();
+  const currentState = await stateResp.json();
+  const seedResp = await request.put("./api/state", {
+    headers: { Cookie: userCookie },
+    data: {
+      customers: currentState.customers,
+      suppliers: [
+        ...(currentState.suppliers || []),
+        { id: `supplier_172_a_${timestamp}`, name: testSupplierName, phone: "", address: "", note: "", createdAt: now, updatedAt: now },
+        { id: `supplier_172_b_${timestamp}`, name: testSupplier2, phone: "", address: "", note: "", createdAt: now, updatedAt: now },
+      ],
+      carts: currentState.carts,
+      purchases: currentState.purchases,
+    },
+  });
+  expect(seedResp.ok()).toBeTruthy();
 
   await page.goto(process.env.TEST_ADMIN_PATH || "admin");
   await page.waitForLoadState("networkidle");
@@ -23,17 +46,15 @@ test("Issue 172: Select supplier when creating new purchase draft", async ({ pag
   const supplierInput = page.locator("#purchaseSupplierInput");
   const createDraftBtn = page.locator("#createPurchaseDraftButton");
 
-  // 1. Kiểm tra ô nhập NCC luôn tương tác được khi ở màn hình Nhập hàng
+  // 1. Kiểm tra dropdown chọn NCC luôn tương tác được khi ở màn hình Nhập hàng
   await expect(supplierInput).toBeVisible();
   await expect(supplierInput).toBeEnabled();
 
-  // 2. Nhập tên nhà cung cấp mới và nhấn Enter
-  const testSupplierName = "NCC Test Issue 172 Auto";
-  await supplierInput.fill(testSupplierName);
-  await supplierInput.press("Enter");
+  // 2. Chọn nhà cung cấp từ dropdown
+  await supplierInput.selectOption(testSupplierName);
   await page.waitForTimeout(300);
 
-  // Ô NCC vẫn giữ đúng tên NCC vừa nhập và tạo phiếu nháp
+  // Dropdown NCC giữ đúng tên NCC vừa chọn và tạo phiếu nháp
   await expect(supplierInput).toHaveValue(testSupplierName);
 
   // Thêm một mặt hàng gợi ý vào phiếu
@@ -46,14 +67,12 @@ test("Issue 172: Select supplier when creating new purchase draft", async ({ pag
   // Kiểm tra tên NCC vẫn giữ nguyên sau khi thêm mặt hàng
   await expect(supplierInput).toHaveValue(testSupplierName);
 
-  // 3. Test nút 'Tạo phiếu' tạo phiếu nháp mới và ô NCC được reset về rỗng để nhập NCC mới
+  // 3. Test nút 'Tạo phiếu' tạo phiếu nháp mới và dropdown NCC được reset về rỗng để chọn NCC mới
   await createDraftBtn.click();
   await page.waitForTimeout(300);
   await expect(supplierInput).toHaveValue("");
   await expect(supplierInput).toBeEnabled();
-  const testSupplier2 = "NCC Test Bam Tao Phieu";
-  await supplierInput.fill(testSupplier2);
-  await supplierInput.press("Enter");
+  await supplierInput.selectOption(testSupplier2);
   await page.waitForTimeout(300);
   await expect(supplierInput).toHaveValue(testSupplier2);
 

@@ -93,6 +93,31 @@ test("ACC-QUICK-06 quick import and export lock the saved form to prevent duplic
     mark_paid: false,
   });
 
+  // #Issue 183: Seed NCC vào danh bạ để chọn từ dropdown <select> trên form nhập nhanh
+  const stateBeforeQuick = await fetchState(request, userCookie);
+  const nowIso = new Date().toISOString();
+  const seedSupplierResp = await request.put("./api/state", {
+    headers: { Cookie: userCookie },
+    data: {
+      customers: stateBeforeQuick.customers,
+      suppliers: [
+        ...(stateBeforeQuick.suppliers || []),
+        {
+          id: `supplier_quick_dup_${timestamp}`,
+          name: purchaseSupplierName,
+          phone: "",
+          address: "",
+          note: "",
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        },
+      ],
+      carts: stateBeforeQuick.carts,
+      purchases: stateBeforeQuick.purchases,
+    },
+  });
+  expect(seedSupplierResp.ok()).toBeTruthy();
+
   await page.goto(process.env.TEST_ADMIN_PATH || "admin");
   await page.waitForLoadState("networkidle");
   await autoLoginUser(page, request);
@@ -135,7 +160,7 @@ test("ACC-QUICK-06 quick import and export lock the saved form to prevent duplic
     await quickPurchaseToggle.click();
   }
   await waitForProductOption(page, product.name);
-  await page.locator("#quickPurchaseSupplierInput").fill(purchaseSupplierName);
+  await page.locator("#quickPurchaseSupplierInput").selectOption(purchaseSupplierName);
   await addQuickPurchaseLine(page, product.name, 3, unitCost);
   await page.locator('[data-quick-purchase-action="submit"]').click();
   const purchaseToast = await collectToast(page, runtime, "acc-quick-06-purchase", { errorPattern: /^$/ });

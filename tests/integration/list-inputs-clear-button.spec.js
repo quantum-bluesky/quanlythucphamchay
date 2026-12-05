@@ -54,21 +54,11 @@ test.describe("Issue 174: List inputs quick clear button", () => {
     await expect(bulkCustomerInput).toHaveValue("");
     await expect(bulkCustomerClearBtn).toBeHidden();
 
-    // 3. Màn Nhập hàng: purchaseSupplierInput
+    // 3. Màn Nhập hàng: purchaseSupplierInput (#Issue 183: đã chuyển sang dropdown <select>, không còn nút xóa text)
     await switchMenu(page, "purchases");
     const supplierInput = page.locator("#purchaseSupplierInput");
     await expect(supplierInput).toBeVisible();
-
-    const supplierWrap = supplierInput.locator("xpath=..");
-    const supplierClearBtn = supplierWrap.locator(".search-clear-button");
-    await expect(supplierClearBtn).toHaveCount(1);
-
-    await supplierInput.fill("Nhà cung cấp thử nghiệm");
-    await expect(supplierClearBtn).toBeVisible();
-
-    await supplierClearBtn.click();
-    await expect(supplierInput).toHaveValue("");
-    await expect(supplierClearBtn).toBeHidden();
+    await expect(supplierInput).toHaveJSProperty("tagName", "SELECT");
 
     // 4. Màn Tồn kho: productLookupInput
     await switchMenu(page, "inventory");
