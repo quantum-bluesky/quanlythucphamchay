@@ -18,7 +18,12 @@
     ],
     "is_public": true
   },
-  "source_images": [],
+  "source_images": [
+    {
+      "fallback_url": "https://qts-home.duckdns.org/qltp/images/products/f1c71bb1392441ae9e4eba7a9d71269b.jpg",
+      "caption": "Chả rong biển chiên giòn"
+    }
+  ],
   "initial_inventory": {
     "quantity_base_units": 10.0,
     "unit_cost": 23800.0,
