@@ -827,7 +827,19 @@ def main():
             if found_prod:
                 prod_id = found_prod.get("id")
                 print(f"[+] Sản phẩm '{prod_name}' đã có trên server với ID: {prod_id}. Đang cập nhật thông tin và ảnh...")
-                prod_payload["images"] = uploaded_urls
+                # Giữ lại ảnh cũ trên server nếu không bật replace_images, tránh ghi đè mất ảnh đã có
+                existing_images = [u for u in (found_prod.get("images") or []) if u]
+                if manifest.get("replace_images"):
+                    merged_images = list(uploaded_urls)
+                else:
+                    merged_images = list(existing_images)
+                    for u in uploaded_urls:
+                        if u and u not in merged_images:
+                            merged_images.append(u)
+                prod_payload["images"] = merged_images
+                for field in ("details", "recipe", "note"):
+                    if not prod_payload.get(field) and found_prod.get(field):
+                        prod_payload[field] = found_prod.get(field)
                 client.update_product(prod_id, prod_payload)
             else:
                 prod_payload["images"] = uploaded_urls
