@@ -1,0 +1,30 @@
+{
+  "release_code": "REL-PROD-GIO-PHO-TAI-01",
+  "created_at": "2026-12-13T11:29:00Z",
+  "status": "READY_FOR_PRODUCTION",
+  "product": {
+    "name": "Giò Phổ tai (rong biển)",
+    "category": "Đồ chay đông lạnh",
+    "unit": "gói (500g)",
+    "price": 45000.0,
+    "sale_price": 0.0,
+    "low_stock_threshold": 5.0,
+    "shelf_life_days": 365.0,
+    "note": "Giò Phổ tai Chay Hà Thành Vegan (gói 500g).",
+    "is_public": true,
+    "details": "<h3>Giới thiệu sản phẩm</h3>\n<p><strong>Giò Phổ tai Chay (Hà Thành Vegan)</strong> là món giò thuần chay thơm ngon, kết hợp hài hòa giữa đạm thực vật từ bột mì và rong biển phổ tai tự nhiên. Sản phẩm hoàn toàn không sử dụng chất bảo quản, không hàn the và không nguyên liệu động vật.</p>\n\n<h3>Thành phần</h3>\n<ul>\n  <li>Bột mì, rong biển phổ tai, nước sạch, dầu thực vật, muối ăn, bột nêm chay.</li>\n  <li><em>Sản xuất bởi: Công ty TNHH SX &amp; KD Thực phẩm Hà Thành (Hà Nội). Khối lượng tịnh: 500g.</em></li>\n</ul>\n\n<h3>Thông tin dinh dưỡng (trên 100g)</h3>\n<ul>\n  <li><strong>Năng lượng:</strong> 335 kcal</li>\n  <li><strong>Chất đạm (Protein):</strong> 17,4 g</li>\n  <li><strong>Chất béo:</strong> 27,5 g</li>\n  <li><strong>Carbohydrate (không gồm chất xơ):</strong> 4,45 g</li>\n  <li><strong>Natri:</strong> 238 mg</li>\n</ul>\n\n<h3>Hướng dẫn bảo quản &amp; Hạn sử dụng</h3>\n<ul>\n  <li>Giữ lạnh ở nhiệt độ &le; -18&deg;C (ngăn đông tủ lạnh).</li>\n  <li>Hạn sử dụng: 12 tháng kể từ ngày sản xuất.</li>\n  <li>Không sử dụng sản phẩm khi hết hạn sử dụng.</li>\n</ul>",
+    "recipe": "<h3>Cách sử dụng &amp; Gợi ý chế biến</h3>\n<ol>\n  <li><strong>Rã đông &amp; làm nóng:</strong> Rã đông tự nhiên rồi hấp hoặc làm nóng lại là có thể thái khoanh ăn liền.</li>\n  <li><strong>Chế biến đa dạng:</strong> Chiên vàng, kho tiêu/nước tương, thả lẩu chay hoặc nấu bún/phở.</li>\n  <li><strong>Dùng kèm:</strong> Rất hợp khi ăn với cơm trắng, xôi, bánh mì hoặc chấm muối tiêu chanh / nước mắm chay.</li>\n</ol>"
+  },
+  "source_images": [
+    {
+      "fallback_url": "https://qts-home.duckdns.org/qltp/images/products/6e776025fe344d05a3d2144ca8b7d313.jpg",
+      "caption": "Giò Phổ tai Chay Hà Thành Vegan 500g"
+    }
+  ],
+  "initial_inventory": {
+    "quantity_base_units": 2.0,
+    "unit_cost": 45000.0,
+    "total_cost": 90000.0,
+    "supplier_query": "Chay Khai Tâm"
+  }
+}
