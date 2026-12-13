@@ -66,6 +66,8 @@ jobs:
             python scripts/remote_ops.py status
           elif [ "$OP" = "push-order" ]; then
             python scripts/remote_ops.py push-order "${{ github.event.inputs.order_file || 'data/staged_orders/batch_orders_20261121.json' }}"
+          elif [ "$OP" = "lot-outbound-report" ]; then
+            python scripts/remote_ops.py lot-outbound-report --out reports/bao_cao_xuat_hang_theo_lo_production.csv
           else
             ALLOW_CREATE_FLAG=""
             if [ "${{ github.event.inputs.allow_create_supplier }}" = "true" ]; then
@@ -82,4 +84,13 @@ jobs:
               $ALLOW_CREATE_FLAG \
               $WITH_INV_FLAG
           fi
+
+      - name: Upload Lot Outbound Report Artifact
+        if: ${{ github.event.inputs.operation == 'lot-outbound-report' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: lot-outbound-report-production
+          path: reports/bao_cao_xuat_hang_theo_lo_production.csv
+          retention-days: 7
+
 

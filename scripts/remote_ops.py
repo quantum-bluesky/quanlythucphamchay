@@ -572,6 +572,10 @@ def main():
     insp_parser = subparsers.add_parser("inspect", help="Tra cứu đơn hàng của khách và sản phẩm Chả thì là")
     insp_parser.add_argument("--customer", default="Nguyệt", help="Tên hoặc từ khóa khách hàng")
 
+    # 12. lot-outbound-report
+    lot_parser = subparsers.add_parser("lot-outbound-report", help="Xuất báo cáo xuất hàng theo lô (CSV)")
+    lot_parser.add_argument("--out", default="bao_cao_xuat_hang_theo_lo.csv", help="Đường dẫn file CSV đầu ra")
+
     args = parser.parse_args()
     if not args.action:
         parser.print_help()
@@ -979,6 +983,78 @@ def main():
             print("  - 2 lần nhập gần nhất:")
             for r in hist["recent_purchases"]:
                 print(f"    + {r.get('date')[:10]}: {r.get('quantity')} {hist['unit']} x {r.get('unit_cost'):,.0f} đ từ {r.get('supplier_name')}")
+
+        elif args.action == "lot-outbound-report":
+            import csv
+            import sqlite3
+            import tempfile
+
+            client.ensure_authenticated()
+            req = client.opener.open(client._build_url("api/admin/backup"), timeout=30)
+            db_bytes = req.read()
+            with tempfile.NamedTemporaryFile(suffix=".db") as tf:
+                tf.write(db_bytes)
+                tf.flush()
+                conn = sqlite3.connect(tf.name)
+                conn.row_factory = sqlite3.Row
+                rows = conn.execute(
+                    """
+                    SELECT
+                        t.id AS transaction_id,
+                        t.created_at,
+                        p.id AS product_id,
+                        p.name AS product_name,
+                        p.unit AS unit,
+                        t.quantity AS tx_quantity,
+                        COALESCE(iba.quantity, t.quantity) AS lot_quantity,
+                        COALESCE(ib.batch_code, '') AS batch_code,
+                        COALESCE(ib.source_receipt_code, '') AS source_receipt_code,
+                        COALESCE(ib.received_at, '') AS received_at,
+                        COALESCE(ib.expiry_date, '') AS expiry_date,
+                        COALESCE(ib.unit_cost, 0) AS unit_cost,
+                        COALESCE(t.note, '') AS note
+                    FROM transactions t
+                    JOIN products p ON p.id = t.product_id
+                    LEFT JOIN inventory_batch_allocations iba
+                        ON iba.transaction_id = t.id AND iba.direction = 'out'
+                    LEFT JOIN inventory_batches ib ON ib.id = iba.batch_id
+                    WHERE t.transaction_type = 'out'
+                    ORDER BY t.id DESC, iba.id ASC
+                    """
+                ).fetchall()
+                conn.close()
+
+            out_path = Path(args.out)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(out_path, "w", encoding="utf-8-sig", newline="") as f:
+                writer = csv.writer(f)
+                writer.writerow([
+                    "Ma_GD", "Thoi_gian_xuat", "ID_SP", "Ten_san_pham", "DVT",
+                    "SL_xuat_GD", "SL_xuat_theo_lo", "Ma_lo", "Phieu_nhap_goc",
+                    "Ngay_nhap_lo", "HSD_lo", "Gia_von_lo", "Ghi_chu",
+                ])
+                for r in rows:
+                    writer.writerow([
+                        r["transaction_id"],
+                        r["created_at"],
+                        r["product_id"],
+                        r["product_name"],
+                        r["unit"],
+                        r["tx_quantity"],
+                        r["lot_quantity"],
+                        r["batch_code"] or "(Chưa gắn lô)",
+                        r["source_receipt_code"],
+                        r["received_at"],
+                        r["expiry_date"],
+                        r["unit_cost"],
+                        r["note"],
+                    ])
+
+            with_lot = sum(1 for r in rows if r["batch_code"])
+            without_lot = len(rows) - with_lot
+            print(f"[+] Đã xuất báo cáo xuất hàng theo lô: {out_path}")
+            print(f"    - Tổng số dòng xuất theo lô: {len(rows)}")
+            print(f"    - Có mã lô: {with_lot} | Chưa gắn lô: {without_lot}")
 
     except Exception as exc:
         print(f"\n[!] LỖI THỰC THI: {exc}", file=sys.stderr)
