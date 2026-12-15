@@ -74,8 +74,8 @@ jobs:
             python scripts/remote_ops.py merge-product \
               --from-id 140 \
               --to-id 135 \
-              --qty 1.25 \
-              --unit-price 61000 \
+              --qty 2.5 \
+              --unit-price 30500 \
               --supplier-id "supplier_1792503412088_l3jtqa" \
               --supplier-name "Chay Khai Tâm 59/127 Hào Nam"
             python scripts/remote_ops.py history 135
