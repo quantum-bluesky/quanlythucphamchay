@@ -1088,7 +1088,12 @@ def main():
             pur = client.push_quick_purchase(
                 supplier_id=args.supplier_id,
                 supplier_name=args.supplier_name,
-                items=[{"product_id": args.to_id, "quantity": args.qty, "unit_price": args.unit_price}],
+                items=[{
+                    "product_id": args.to_id,
+                    "quantity": args.qty,
+                    "unit_price": args.unit_price,
+                    "unit": dst.get("unit"),
+                }],
                 note=f"Nhập bù quy đổi từ sản phẩm trùng ID {args.from_id} (phiếu NCC {args.supplier_name} 12/12/2026)",
             )
             print(f"[+] Đã nhập {args.qty} {dst.get('unit')} x {args.unit_price:,.0f} đ vào ID {args.to_id} ({dst.get('name')}).")
