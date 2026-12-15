@@ -1076,7 +1076,7 @@ def main():
                 cur_stock = float(src.get("current_stock") or src.get("stock") or 0)
                 if cur_stock > 0:
                     client.push_inventory_adjustment(
-                        [{"product_id": args.from_id, "adjusted_quantity": 0.0, "system_quantity": cur_stock}],
+                        [{"product_id": args.from_id, "quantity_delta": -cur_stock}],
                         reason=f"Gộp sản phẩm trùng sang ID {args.to_id} ({dst.get('name')})",
                     )
                     print(f"[+] Đã điều chỉnh tồn ID {args.from_id} ({src.get('name')}) từ {cur_stock} về 0.")
