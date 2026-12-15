@@ -64,6 +64,8 @@ jobs:
             python scripts/remote_ops.py inspect --customer "${{ github.event.inputs.supplier_query || 'Nguyệt' }}"
           elif [ "$OP" = "status" ]; then
             python scripts/remote_ops.py status
+          elif [ "$OP" = "products" ]; then
+            python scripts/remote_ops.py products --limit 200
           elif [ "$OP" = "push-order" ]; then
             python scripts/remote_ops.py push-order "${{ github.event.inputs.order_file || 'data/staged_orders/batch_orders_20261121.json' }}"
           elif [ "$OP" = "lot-outbound-report" ]; then
