@@ -70,6 +70,15 @@ jobs:
             python scripts/remote_ops.py push-order "${{ github.event.inputs.order_file || 'data/staged_orders/batch_orders_20261121.json' }}"
           elif [ "$OP" = "lot-outbound-report" ]; then
             python scripts/remote_ops.py lot-outbound-report --out reports/bao_cao_xuat_hang_theo_lo_production.csv
+          elif [ "$OP" = "merge-nam-hau-thu" ]; then
+            python scripts/remote_ops.py merge-product \
+              --from-id 140 \
+              --to-id 135 \
+              --qty 2.5 \
+              --unit-price 42000 \
+              --supplier-id "supplier_1792503412088_l3jtqa" \
+              --supplier-name "Chay Khai Tâm 59/127 Hào Nam"
+            python scripts/remote_ops.py history 135
           else
             ALLOW_CREATE_FLAG=""
             if [ "${{ github.event.inputs.allow_create_supplier }}" = "true" ]; then

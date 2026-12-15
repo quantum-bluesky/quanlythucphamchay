@@ -576,6 +576,15 @@ def main():
     lot_parser = subparsers.add_parser("lot-outbound-report", help="Xuất báo cáo xuất hàng theo lô (CSV)")
     lot_parser.add_argument("--out", default="bao_cao_xuat_hang_theo_lo.csv", help="Đường dẫn file CSV đầu ra")
 
+    # 13. merge-product
+    merge_parser = subparsers.add_parser("merge-product", help="Gộp tồn sản phẩm trùng sang sản phẩm gốc và xóa mềm bản trùng")
+    merge_parser.add_argument("--from-id", type=int, required=True, help="ID sản phẩm trùng cần ẩn/xóa mềm")
+    merge_parser.add_argument("--to-id", type=int, required=True, help="ID sản phẩm gốc nhận nhập bù")
+    merge_parser.add_argument("--qty", type=float, required=True, help="Số lượng quy đổi nhập vào sản phẩm gốc")
+    merge_parser.add_argument("--unit-price", type=float, required=True, help="Đơn giá nhập quy đổi")
+    merge_parser.add_argument("--supplier-id", default="", help="ID nhà cung cấp")
+    merge_parser.add_argument("--supplier-name", default="Chay Khai Tâm", help="Tên nhà cung cấp")
+
     args = parser.parse_args()
     if not args.action:
         parser.print_help()
@@ -1055,6 +1064,34 @@ def main():
             print(f"[+] Đã xuất báo cáo xuất hàng theo lô: {out_path}")
             print(f"    - Tổng số dòng xuất theo lô: {len(rows)}")
             print(f"    - Có mã lô: {with_lot} | Chưa gắn lô: {without_lot}")
+
+        elif args.action == "merge-product":
+            client.ensure_authenticated()
+            prods = client.get_products()
+            src = next((p for p in prods if p.get("id") == args.from_id), None)
+            dst = next((p for p in prods if p.get("id") == args.to_id), None)
+            if not dst:
+                raise ValueError(f"Không tìm thấy sản phẩm đích ID {args.to_id}")
+            if src:
+                cur_stock = float(src.get("current_stock") or src.get("stock") or 0)
+                if cur_stock > 0:
+                    client.push_inventory_adjustment(
+                        [{"product_id": args.from_id, "adjusted_quantity": 0.0, "system_quantity": cur_stock}],
+                        reason=f"Gộp sản phẩm trùng sang ID {args.to_id} ({dst.get('name')})",
+                    )
+                    print(f"[+] Đã điều chỉnh tồn ID {args.from_id} ({src.get('name')}) từ {cur_stock} về 0.")
+                client._request("DELETE", f"api/products/{args.from_id}")
+                print(f"[+] Đã xóa mềm sản phẩm trùng ID {args.from_id} ({src.get('name')}).")
+            else:
+                print(f"[*] Sản phẩm ID {args.from_id} không còn trong danh sách active.")
+
+            pur = client.push_quick_purchase(
+                supplier_id=args.supplier_id,
+                supplier_name=args.supplier_name,
+                items=[{"product_id": args.to_id, "quantity": args.qty, "unit_price": args.unit_price}],
+                note=f"Nhập bù quy đổi từ sản phẩm trùng ID {args.from_id} (phiếu NCC {args.supplier_name} 12/12/2026)",
+            )
+            print(f"[+] Đã nhập {args.qty} {dst.get('unit')} x {args.unit_price:,.0f} đ vào ID {args.to_id} ({dst.get('name')}).")
 
     except Exception as exc:
         print(f"\n[!] LỖI THỰC THI: {exc}", file=sys.stderr)
