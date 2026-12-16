@@ -79,6 +79,10 @@ jobs:
               --supplier-id "supplier_1792503412088_l3jtqa" \
               --supplier-name "Chay Khai Tâm 59/127 Hào Nam"
             python scripts/remote_ops.py history 135
+          elif [ "$OP" = "settle-unpaid-preview" ]; then
+            python scripts/remote_ops.py settle-unpaid
+          elif [ "$OP" = "settle-unpaid-commit" ]; then
+            python scripts/remote_ops.py settle-unpaid --commit
           else
             ALLOW_CREATE_FLAG=""
             if [ "${{ github.event.inputs.allow_create_supplier }}" = "true" ]; then
