@@ -585,6 +585,10 @@ def main():
     merge_parser.add_argument("--supplier-id", default="", help="ID nhà cung cấp")
     merge_parser.add_argument("--supplier-name", default="Chay Khai Tâm", help="Tên nhà cung cấp")
 
+    # 14. settle-unpaid
+    settle_parser = subparsers.add_parser("settle-unpaid", help="Cập nhật đã thanh toán cho toàn bộ phiếu nhập/xuất chờ thanh toán")
+    settle_parser.add_argument("--commit", action="store_true", help="Thực thi cập nhật thật (mặc định chỉ chạy preview/dry-run)")
+
     args = parser.parse_args()
     if not args.action:
         parser.print_help()
@@ -1096,6 +1100,60 @@ def main():
                 note=f"Nhập bù quy đổi từ sản phẩm trùng ID {args.from_id} (phiếu NCC {args.supplier_name} 12/12/2026)",
             )
             print(f"[+] Đã nhập {args.qty} {dst.get('unit')} x {args.unit_price:,.0f} đ vào ID {args.to_id} ({dst.get('name')}).")
+
+        elif args.action == "settle-unpaid":
+            client.ensure_authenticated()
+            state = client._request("GET", "api/state")
+            purchases = state.get("purchases", []) if isinstance(state, dict) else []
+            carts = state.get("carts", []) if isinstance(state, dict) else []
+
+            unpaid_purchases = [
+                p for p in purchases
+                if str(p.get("status") or "").strip() == "received"
+                and not (p.get("deletedAt") or p.get("deleted_at"))
+            ]
+            unpaid_carts = [
+                c for c in carts
+                if str(c.get("status") or "").strip() == "completed"
+                and str(c.get("paymentStatus") or c.get("payment_status") or "unpaid").strip() != "paid"
+                and not (c.get("deletedAt") or c.get("deleted_at"))
+            ]
+
+            print("\n" + "=" * 70)
+            print(f"THẨM ĐỊNH THANH TOÁN HÀNG LOẠT ({'COMMIT' if args.commit else 'PREVIEW / DRY-RUN'})")
+            print(f"  - Phiếu nhập chờ thanh toán (received): {len(unpaid_purchases)}")
+            for p in unpaid_purchases:
+                p_date = str(p.get("receivedAt") or p.get("received_at") or p.get("createdAt") or p.get("created_at") or "").strip()
+                p_code = p.get("receiptCode") or p.get("receipt_code") or p.get("id")
+                p_sup = p.get("supplierName") or p.get("supplier_name") or "Chưa rõ"
+                print(f"    + [NHẬP] {p_code} | NCC: {p_sup} | Ngày thanh toán = {p_date[:19]}")
+
+            print(f"  - Đơn xuất chờ thanh toán (completed, unpaid): {len(unpaid_carts)}")
+            for c in unpaid_carts:
+                c_date = str(c.get("shippedAt") or c.get("shipped_at") or c.get("completedAt") or c.get("completed_at") or c.get("createdAt") or c.get("created_at") or "").strip()
+                c_code = c.get("orderCode") or c.get("order_code") or c.get("id")
+                c_cust = c.get("customerName") or c.get("customer_name") or "Khách lẻ"
+                print(f"    + [XUẤT] {c_code} | Khách: {c_cust} | Ngày thanh toán = {c_date[:19]}")
+            print("=" * 70)
+
+            if args.commit:
+                ok_p, ok_c = 0, 0
+                for p in unpaid_purchases:
+                    p_date = str(p.get("receivedAt") or p.get("received_at") or p.get("createdAt") or p.get("created_at") or "").strip()
+                    client._request("POST", "api/purchases/payment", payload={
+                        "purchase_id": p.get("id"),
+                        "paid_at": p_date[:10] if len(p_date) >= 10 else p_date,
+                    })
+                    ok_p += 1
+                for c in unpaid_carts:
+                    c_date = str(c.get("shippedAt") or c.get("shipped_at") or c.get("completedAt") or c.get("completed_at") or c.get("createdAt") or c.get("created_at") or "").strip()
+                    client._request("POST", "api/carts/payment", payload={
+                        "cart_id": c.get("id"),
+                        "payment_status": "paid",
+                        "paid_at": c_date[:10] if len(c_date) >= 10 else c_date,
+                    })
+                    ok_c += 1
+                print(f"[+] HOÀN TẤT: Đã thanh toán {ok_p} phiếu nhập và {ok_c} đơn xuất.")
 
     except Exception as exc:
         print(f"\n[!] LỖI THỰC THI: {exc}", file=sys.stderr)
