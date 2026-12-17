@@ -83,6 +83,10 @@ jobs:
             python scripts/remote_ops.py settle-unpaid
           elif [ "$OP" = "settle-unpaid-commit" ]; then
             python scripts/remote_ops.py settle-unpaid --commit
+          elif [ "$OP" = "push-purchase-and-order" ]; then
+            python scripts/remote_ops.py push-purchase data/staged_orders/purchase_banh_bao_20261217.json
+            python scripts/remote_ops.py push-order data/staged_orders/order_chi_thuan_20261217.json
+            python scripts/remote_ops.py history 117
           else
             ALLOW_CREATE_FLAG=""
             if [ "${{ github.event.inputs.allow_create_supplier }}" = "true" ]; then
