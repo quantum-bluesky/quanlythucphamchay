@@ -1,0 +1,32 @@
+{
+  "customer_name": "Chị Thuận",
+  "payment_status": "unpaid",
+  "note": "Đơn thắp hương giỗ cụ - 17/12/2026",
+  "items": [
+    {
+      "product_id": 35,
+      "quantity": 0.5,
+      "unit_price": 90000
+    },
+    {
+      "product_id": 37,
+      "quantity": 1,
+      "unit_price": 45000
+    },
+    {
+      "product_id": 38,
+      "quantity": 2,
+      "unit_price": 22000
+    },
+    {
+      "product_id": 8,
+      "quantity": 1,
+      "unit_price": 60000
+    },
+    {
+      "product_id": 117,
+      "quantity": 10,
+      "unit_price": 8000
+    }
+  ]
+}
