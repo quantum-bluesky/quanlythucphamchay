@@ -10,17 +10,12 @@
     "sale_price": 0.0,
     "low_stock_threshold": 5.0,
     "shelf_life_days": 365.0,
-    "note": "Giò Phổ tai Chay Hà Thành Vegan (gói 500g).",
+    "note": "Giò Phổ tai Chay – HaThanh Vegan (500g).",
     "is_public": true,
-    "details": "<h3>Giới thiệu sản phẩm</h3>\n<p><strong>Giò Phổ tai Chay (Hà Thành Vegan)</strong> là món giò thuần chay thơm ngon, kết hợp hài hòa giữa đạm thực vật từ bột mì và rong biển phổ tai tự nhiên. Sản phẩm hoàn toàn không sử dụng chất bảo quản, không hàn the và không nguyên liệu động vật.</p>\n\n<h3>Thành phần</h3>\n<ul>\n  <li>Bột mì, rong biển phổ tai, nước sạch, dầu thực vật, muối ăn, bột nêm chay.</li>\n  <li><em>Sản xuất bởi: Công ty TNHH SX &amp; KD Thực phẩm Hà Thành (Hà Nội). Khối lượng tịnh: 500g.</em></li>\n</ul>\n\n<h3>Thông tin dinh dưỡng (trên 100g)</h3>\n<ul>\n  <li><strong>Năng lượng:</strong> 335 kcal</li>\n  <li><strong>Chất đạm (Protein):</strong> 17,4 g</li>\n  <li><strong>Chất béo:</strong> 27,5 g</li>\n  <li><strong>Carbohydrate (không gồm chất xơ):</strong> 4,45 g</li>\n  <li><strong>Natri:</strong> 238 mg</li>\n</ul>\n\n<h3>Hướng dẫn bảo quản &amp; Hạn sử dụng</h3>\n<ul>\n  <li>Giữ lạnh ở nhiệt độ &le; -18&deg;C (ngăn đông tủ lạnh).</li>\n  <li>Hạn sử dụng: 12 tháng kể từ ngày sản xuất.</li>\n  <li>Không sử dụng sản phẩm khi hết hạn sử dụng.</li>\n</ul>",
-    "recipe": "<h3>Cách sử dụng &amp; Gợi ý chế biến</h3>\n<ol>\n  <li><strong>Rã đông &amp; làm nóng:</strong> Rã đông tự nhiên rồi hấp hoặc làm nóng lại là có thể thái khoanh ăn liền.</li>\n  <li><strong>Chế biến đa dạng:</strong> Chiên vàng, kho tiêu/nước tương, thả lẩu chay hoặc nấu bún/phở.</li>\n  <li><strong>Dùng kèm:</strong> Rất hợp khi ăn với cơm trắng, xôi, bánh mì hoặc chấm muối tiêu chanh / nước mắm chay.</li>\n</ol>"
+    "details": "<h3>GIÒ PHỔ TAI CHAY – HATHANH VEGAN (500G)</h3>\n<p>Sự kết hợp hài hòa giữa vị dai thơm tự nhiên của đạm lúa mì cùng những sợi rong biển phổ tai giòn sần sật, giàu khoáng chất, tạo nên hương vị thanh đạm, mộc mạc và vô cùng đưa cơm.</p>\n<p>Sản phẩm cam kết <strong>100% thực phẩm thuần chay</strong>, được đóng gói kỹ lưỡng, tiện lợi cho bữa cơm gia đình, mâm cỗ chay hoặc làm quà biếu sức khỏe. Chỉ cần rã đông và làm nóng là có thể thưởng thức ngay hương vị giò chay truyền thống thơm ngon, bổ dưỡng (cung cấp <strong>17,4g chất đạm trên 100g</strong>).</p>\n\n<h3>Thành phần</h3>\n<p>Bột mì, rong biển phổ tai, nước sạch, dầu thực vật, muối ăn, bột nêm chay <em>(Thuần thực vật – không chứa ngũ vị tân)</em>.</p>\n\n<h3>Hạn sử dụng &amp; Bảo quản</h3>\n<ul>\n  <li><strong>Cách bảo quản:</strong> Giữ lạnh ở nhiệt độ &le; -18&deg;C (ngăn đông tủ lạnh).</li>\n  <li><strong>Hạn sử dụng:</strong> 12 tháng kể từ ngày sản xuất.</li>\n</ul>\n\n<h3>Đơn vị sản xuất</h3>\n<ul>\n  <li><strong>Đơn vị sản xuất:</strong> Công ty TNHH SX &amp; KD Thực Phẩm Hà Thành</li>\n  <li><strong>Địa chỉ:</strong> Số 44, ngõ 27 đường Trại Nội, xóm 6, thôn Tiền Lệ, xã Sơn Đồng, Hà Nội</li>\n</ul>",
+    "recipe": "<h3>Hướng dẫn sử dụng</h3>\n<ul>\n  <li><strong>Cách dùng:</strong> Rã đông, làm nóng ăn liền (hấp nóng, áp chảo, chiên sơ) hoặc dùng kèm với cơm nóng, xôi, bánh mì, bún/phở chay, hoặc chế biến các món kho, xào rau củ tùy thích.</li>\n</ul>"
   },
-  "source_images": [
-    {
-      "fallback_url": "https://qts-home.duckdns.org/qltp/images/products/6e776025fe344d05a3d2144ca8b7d313.jpg",
-      "caption": "Giò Phổ tai Chay Hà Thành Vegan 500g"
-    }
-  ],
+  "source_images": [],
   "initial_inventory": {
     "quantity_base_units": 2.0,
     "unit_cost": 45000.0,

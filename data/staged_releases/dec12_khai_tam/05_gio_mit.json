@@ -7,20 +7,15 @@
     "category": "Đồ chay đông lạnh",
     "unit": "gói (500g)",
     "price": 80000.0,
-    "sale_price": 0.0,
+    "sale_price": 85000.0,
     "low_stock_threshold": 5.0,
-    "is_public": true
+    "shelf_life_days": 365.0,
+    "note": "Chả lụa Mít non – Vị truyền thống (Thực vật Ngon Lành), gói 500g.",
+    "is_public": true,
+    "details": "<h3>GIÒ MÍT CHAY – CHẢ LỤA MÍT NON VỊ TRUYỀN THỐNG (THỰC VẬT NGON LÀNH)</h3>\n<p>Được làm từ <strong>100% thịt mít non tươi</strong>, kết hợp cùng gia vị đậm đà theo công thức truyền thống. Hương vị tự nhiên thơm dịu của lá chuối hòa quyện cùng vị ngọt thanh, dai ngon của mít non tạo nên món ăn thuần thực vật hấp dẫn và giàu đạm (<strong>17,5g protein / 100g</strong>).</p>\n<p>Sản phẩm đạt chuẩn <strong>OCOP 4 Sao</strong>, <strong>ISO 22000:2018</strong>, cam kết <strong>3 KHÔNG</strong> (không hàn the, không chất bảo quản, không phẩm màu hóa học) – an toàn, lành mạnh và tiện lợi cho bữa cơm chay gia đình.</p>\n\n<h3>Chứng nhận &amp; Tiêu chuẩn</h3>\n<ul>\n  <li>Đạt chuẩn <strong>OCOP 4 Sao</strong></li>\n  <li>Chứng nhận <strong>Plant Based</strong> (Thuần thực vật)</li>\n  <li>Đạt tiêu chuẩn an toàn thực phẩm <strong>ISO 22000:2018</strong></li>\n  <li>Nhãn <strong>Circular</strong> (hướng tới bao bì thân thiện, tái chế)</li>\n  <li>Cam kết <strong>\"3 Không\"</strong>: Không hàn the – Không chất bảo quản – Không phẩm màu hóa học</li>\n</ul>\n\n<h3>Hạn sử dụng &amp; Bảo quản</h3>\n<ul>\n  <li><strong>Bảo quản:</strong> Nhiệt độ dưới -8&deg;C hoặc bảo quản trong ngăn đông tủ lạnh.</li>\n  <li><strong>Hạn sử dụng:</strong> 12 tháng kể từ ngày sản xuất (NSX).</li>\n</ul>\n\n<h3>Đơn vị sản xuất &amp; chịu trách nhiệm</h3>\n<ul>\n  <li><strong>Đơn vị:</strong> Công ty CP Công nghệ Thực phẩm Sáng Tạo (IFT)</li>\n  <li><strong>Địa chỉ:</strong> KV 9, Phường Ngã Bảy, TP. Cần Thơ</li>\n  <li><strong>Điện thoại:</strong> 0939162261</li>\n  <li><strong>Website:</strong> lemittfoods.com</li>\n</ul>",
+    "recipe": "<h3>Hướng dẫn sử dụng</h3>\n<ul>\n  <li><strong>Cách dùng:</strong> Ăn liền (sau khi rã đông) hoặc chế biến cùng các món ăn khác như kho tiêu, xào rau củ, rim mặn ngọt hoặc thái sợi làm gỏi, cuốn.</li>\n</ul>"
   },
-  "source_images": [
-    {
-      "fallback_url": "https://qts-home.duckdns.org/qltp/images/products/0cc1b1f28eed4a1c957d2b1a3a306cf5.jpg",
-      "caption": "Giò mít 500g (mặt trước)"
-    },
-    {
-      "fallback_url": "https://qts-home.duckdns.org/qltp/images/products/042d4aa16e404d6da5d04fb65374a777.jpg",
-      "caption": "Giò mít 500g (thông tin dinh dưỡng)"
-    }
-  ],
+  "source_images": [],
   "initial_inventory": {
     "quantity_base_units": 1.0,
     "unit_cost": 80000.0,
