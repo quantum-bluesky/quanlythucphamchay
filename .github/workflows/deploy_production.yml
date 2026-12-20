@@ -87,6 +87,9 @@ jobs:
             python scripts/remote_ops.py push-purchase data/staged_orders/purchase_banh_bao_20261217.json
             python scripts/remote_ops.py push-order data/staged_orders/order_chi_thuan_20261217.json
             python scripts/remote_ops.py history 117
+          elif [ "$OP" = "push-cho-nhap-20261220" ]; then
+            python scripts/remote_ops.py push-purchase data/staged_orders/purchase_cho_nhap_dung_20261220.json
+            python scripts/remote_ops.py push-purchase data/staged_orders/purchase_cho_nhap_chinh_20261220.json
           else
             ALLOW_CREATE_FLAG=""
             if [ "${{ github.event.inputs.allow_create_supplier }}" = "true" ]; then

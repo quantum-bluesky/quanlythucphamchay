@@ -385,9 +385,10 @@ class RemoteStoreClient:
         supplier_id: str = "",
         items: list[dict[str, Any]] | None = None,
         note: str = "Tạo phiếu nhập từ Agent Portal",
+        final_status: str = "received",
     ) -> dict[str, Any]:
         """
-        Tạo và commit phiếu nhập hàng trực tiếp qua POST /api/purchases/quick-create.
+        Tạo phiếu nhập hàng qua POST /api/purchases/quick-create.
         items: [{"product_id": int, "quantity": float, "unit_price": float}]
         Ưu tiên dùng supplier_id để tránh nhầm lẫn hoặc tạo trùng lặp.
         """
@@ -397,6 +398,7 @@ class RemoteStoreClient:
             "supplier_name": supplier_name,
             "items": items or [],
             "note": note,
+            "final_status": final_status,
         }
         return self._request("POST", "api/purchases/quick-create", payload=payload)
 
@@ -729,8 +731,10 @@ def main():
                 supplier_name=data.get("supplier_name", "Nhà cung cấp chung"),
                 items=data.get("items", []),
                 note=data.get("note", "Nhập hàng từ Agent Portal"),
+                final_status=data.get("final_status", "received"),
             )
-            print(f"[+] Tạo phiếu nhập hàng thành công! Mã chứng từ: {res.get('document_id') or res.get('id')}")
+            p_code = (res.get("purchase") or {}).get("receiptCode") or res.get("document_id") or res.get("id")
+            print(f"[+] Tạo phiếu nhập hàng thành công! Mã chứng từ: {p_code} (status={data.get('final_status', 'received')})")
 
         elif args.action == "push-order":
             raw_input = args.file_or_json.strip()

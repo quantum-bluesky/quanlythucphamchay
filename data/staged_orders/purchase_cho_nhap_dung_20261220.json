@@ -1,0 +1,18 @@
+{
+  "supplier_id": "supplier_1777732505445_t4hot6",
+  "supplier_name": "Chị Dung Chay -  ngõ 260 Kim Ngưu",
+  "final_status": "ordered",
+  "note": "Chờ nhập Bánh chưng + Bánh giò - 20/12/2026",
+  "items": [
+    {
+      "product_id": 119,
+      "quantity": 3,
+      "unit_price": 30000
+    },
+    {
+      "product_id": 120,
+      "quantity": 7,
+      "unit_price": 13000
+    }
+  ]
+}
