@@ -90,6 +90,12 @@ jobs:
           elif [ "$OP" = "push-cho-nhap-20261220" ]; then
             python scripts/remote_ops.py push-purchase data/staged_orders/purchase_cho_nhap_dung_20261220.json
             python scripts/remote_ops.py push-purchase data/staged_orders/purchase_cho_nhap_chinh_20261220.json
+          elif [ "$OP" = "adjust-banh-bao-and-prices" ]; then
+            python scripts/remote_ops.py push-adjustment data/staged_orders/adjust_banh_bao_20261220.json
+            python scripts/remote_ops.py deploy-release --manifest data/staged_releases/dec12_khai_tam/03_cha_moc.json --supplier-query "Chay Khai Tâm"
+            python scripts/remote_ops.py deploy-release --manifest data/staged_releases/dec12_khai_tam/04_cha_thi_la.json --supplier-query "Chay Khai Tâm"
+            python scripts/remote_ops.py deploy-release --manifest data/staged_releases/dec13_khai_tam/02_gio_pho_tai.json --supplier-query "Chay Khai Tâm"
+            python scripts/remote_ops.py history 117 2 141 143
           else
             ALLOW_CREATE_FLAG=""
             if [ "${{ github.event.inputs.allow_create_supplier }}" = "true" ]; then
