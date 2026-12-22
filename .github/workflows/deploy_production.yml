@@ -90,6 +90,8 @@ jobs:
           elif [ "$OP" = "push-cho-nhap-20261220" ]; then
             python scripts/remote_ops.py push-purchase data/staged_orders/purchase_cho_nhap_dung_20261220.json
             python scripts/remote_ops.py push-purchase data/staged_orders/purchase_cho_nhap_chinh_20261220.json
+          elif [ "$OP" = "fix-banh-khuc-lut" ]; then
+            python scripts/remote_ops.py fix-banh-khuc-lut
           elif [ "$OP" = "adjust-banh-bao-and-prices" ]; then
             python scripts/remote_ops.py push-adjustment data/staged_orders/adjust_banh_bao_20261220.json
             python scripts/remote_ops.py deploy-release --manifest data/staged_releases/dec12_khai_tam/03_cha_moc.json --supplier-query "Chay Khai Tâm"

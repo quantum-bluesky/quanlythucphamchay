@@ -591,6 +591,9 @@ def main():
     settle_parser = subparsers.add_parser("settle-unpaid", help="Cập nhật đã thanh toán cho toàn bộ phiếu nhập/xuất chờ thanh toán")
     settle_parser.add_argument("--commit", action="store_true", help="Thực thi cập nhật thật (mặc định chỉ chạy preview/dry-run)")
 
+    # 15. fix-banh-khuc-lut
+    subparsers.add_parser("fix-banh-khuc-lut", help="Cập nhật phiếu chờ nhập Bánh khúc lứt về 15 Cái x 6,000 đ")
+
     args = parser.parse_args()
     if not args.action:
         parser.print_help()
@@ -1158,6 +1161,53 @@ def main():
                     })
                     ok_c += 1
                 print(f"[+] HOÀN TẤT: Đã thanh toán {ok_p} phiếu nhập và {ok_c} đơn xuất.")
+
+        elif args.action == "fix-banh-khuc-lut":
+            client.ensure_authenticated()
+            state = client._request("GET", "api/state")
+            purchases = state.get("purchases", []) if isinstance(state, dict) else []
+            target = next(
+                (
+                    p for p in purchases
+                    if str(p.get("status") or "").strip() == "ordered"
+                    and any(int(it.get("productId") or it.get("product_id") or 0) == 130 for it in (p.get("items") or []))
+                ),
+                None,
+            )
+            if not target:
+                raise ValueError("Không tìm thấy phiếu chờ nhập (ordered) có Bánh khúc lứt (ID 130).")
+            res = client._request("POST", "api/purchases/quick-create", payload={
+                "target_purchase_id": target.get("id"),
+                "supplier_id": target.get("supplierId") or "supplier_1777732607758_vjpck0",
+                "supplier_name": target.get("supplierName") or "Chị Chính - tòa Alpha 81 - Trần Thái Tông",
+                "note": target.get("note") or "Chờ nhập Bánh khúc lứt + Bánh khúc + Bánh bao - 20/12/2026",
+                "final_status": "ordered",
+                "items": [
+                    {
+                        "product_id": 130,
+                        "quantity": 15,
+                        "inputQuantity": 15,
+                        "inputUnit": "Cái",
+                        "conversionFactor": 1,
+                        "unit_price": 6000,
+                        "unitCost": 6000,
+                    },
+                    {
+                        "product_id": 118,
+                        "quantity": 25,
+                        "unit_price": 6000,
+                    },
+                    {
+                        "product_id": 117,
+                        "quantity": 20,
+                        "unit_price": 6000,
+                    },
+                ],
+            })
+            updated = res.get("purchase") or {}
+            print(f"[+] Đã cập nhật phiếu {updated.get('id')} (status={updated.get('status')}):")
+            for it in updated.get("items") or []:
+                print(f"    - {it.get('productName')}: {it.get('inputQuantity')} {it.get('inputUnit')} x {it.get('unitCost'):,.0f} đ (base qty={it.get('quantity')})")
 
     except Exception as exc:
         print(f"\n[!] LỖI THỰC THI: {exc}", file=sys.stderr)
