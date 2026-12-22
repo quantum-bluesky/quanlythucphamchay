@@ -1,5 +1,5 @@
 {
-  "version": "4.5.8",
+  "version": "4.6.0",
   "server": {
     "host": "0.0.0.0",
     "port": 4000
