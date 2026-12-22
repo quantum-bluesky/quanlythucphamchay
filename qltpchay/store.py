@@ -2690,9 +2690,15 @@ class InventoryStore:
                         str(record.get("receiptCode") or record.get("receipt_code") or ""),
                     ),
                 )
+                record_status = str(record.get("status") or "draft").strip().lower()
+                allow_historical_deleted = record_status in {"received", "paid", "cancelled"}
                 for index, item in enumerate(record.get("items") or []):
                     product_id = int(item.get("productId") or item.get("product_id") or 0)
-                    product = self._get_product_or_raise(connection, product_id) if product_id > 0 else None
+                    product = (
+                        self._get_product_or_raise(connection, product_id, allow_deleted=allow_historical_deleted)
+                        if product_id > 0
+                        else None
+                    )
                     if product is not None:
                         expiry_metadata = self._resolve_purchase_item_expiry_metadata(
                             raw_item=item,
