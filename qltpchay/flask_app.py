@@ -2129,6 +2129,82 @@ def create_app(
         store = current_app.extensions["qltpchay.store"]
         return jsonify(store.get_debt_summary())
 
+    @app.get("/api/expenses")
+    @app.get(f"{admin_path}/api/expenses")
+    def list_operating_expenses_route():
+        auth_error = require_authenticated_session()
+        if auth_error is not None:
+            return auth_error
+        store = current_app.extensions["qltpchay.store"]
+        return jsonify({
+            "expenses": store.list_operating_expenses(
+                date_from=request.args.get("date_from", ""),
+                date_to=request.args.get("date_to", ""),
+            )
+        })
+
+    @app.post("/api/expenses")
+    @app.post(f"{admin_path}/api/expenses")
+    def create_operating_expense_route():
+        auth_error = require_authenticated_session()
+        if auth_error is not None:
+            return auth_error
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Dữ liệu JSON không hợp lệ."}), 400
+        store = current_app.extensions["qltpchay.store"]
+        try:
+            expense = store.create_operating_expense(
+                category=payload.get("category", "ship"),
+                amount=payload.get("amount", 0),
+                expense_date=payload.get("expense_date", ""),
+                note=payload.get("note", ""),
+                related_order_code=payload.get("related_order_code", ""),
+                actor=current_actor_name(),
+            )
+        except ValueError as error:
+            return jsonify({"error": str(error)}), 400
+        return jsonify({"message": "Đã ghi nhận chi phí.", "expense": expense}), 201
+
+    @app.delete("/api/expenses/<expense_id>")
+    @app.delete(f"{admin_path}/api/expenses/<expense_id>")
+    def delete_operating_expense_route(expense_id: str):
+        auth_error = require_authenticated_session()
+        if auth_error is not None:
+            return auth_error
+        store = current_app.extensions["qltpchay.store"]
+        try:
+            result = store.delete_operating_expense(expense_id, actor=current_actor_name())
+        except ValueError as error:
+            return jsonify({"error": str(error)}), 400
+        return jsonify(result)
+
+    @app.get("/api/reports/net-profit")
+    @app.get(f"{admin_path}/api/reports/net-profit")
+    def get_net_profit_report():
+        auth_error = require_authenticated_session()
+        if auth_error is not None:
+            return auth_error
+        store = current_app.extensions["qltpchay.store"]
+        return jsonify(
+            store.get_net_profit_summary(
+                date_from=request.args.get("date_from", ""),
+                date_to=request.args.get("date_to", ""),
+            )
+        )
+
+    @app.get("/api/orders/<cart_id>/zalo-bill")
+    @app.get(f"{admin_path}/api/orders/<cart_id>/zalo-bill")
+    def get_order_zalo_bill(cart_id: str):
+        auth_error = require_authenticated_session()
+        if auth_error is not None:
+            return auth_error
+        store = current_app.extensions["qltpchay.store"]
+        try:
+            return jsonify(store.format_zalo_bill(cart_id))
+        except ValueError as error:
+            return jsonify({"error": str(error)}), 404
+
     @app.post("/api/purchases/received-item-expiry")
     @app.post(f"{admin_path}/api/purchases/received-item-expiry")
     def update_received_purchase_item_expiry():

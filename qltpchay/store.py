@@ -527,6 +527,20 @@ class InventoryStore:
                 CREATE INDEX IF NOT EXISTS idx_inventory_receipt_items_receipt_id
                 ON inventory_receipt_items(receipt_id, id);
 
+                CREATE TABLE IF NOT EXISTS operating_expenses (
+                    id TEXT PRIMARY KEY,
+                    category TEXT NOT NULL DEFAULT 'ship',
+                    amount REAL NOT NULL DEFAULT 0,
+                    expense_date TEXT NOT NULL,
+                    note TEXT NOT NULL DEFAULT '',
+                    related_order_code TEXT NOT NULL DEFAULT '',
+                    actor TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_operating_expenses_date
+                ON operating_expenses(expense_date DESC, created_at DESC);
+
                 CREATE TABLE IF NOT EXISTS inventory_batches (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     product_id INTEGER NOT NULL,
@@ -8791,6 +8805,179 @@ class InventoryStore:
             "supplier_debts": sorted(sup_map.values(), key=lambda x: x["remaining_amount"], reverse=True),
             "total_receivable": total_receivable,
             "total_payable": total_payable,
+        }
+
+    def list_operating_expenses(self, *, date_from: str = "", date_to: str = "") -> list[dict]:
+        clean_from = str(date_from or "").strip()[:10]
+        clean_to = str(date_to or "").strip()[:10]
+        clauses: list[str] = []
+        params: list[str] = []
+        if clean_from:
+            clauses.append("expense_date >= ?")
+            params.append(clean_from)
+        if clean_to:
+            clauses.append("expense_date <= ?")
+            params.append(clean_to)
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        with self._connect() as connection:
+            rows = connection.execute(
+                f"""
+                SELECT id, category, amount, expense_date, note, related_order_code, actor, created_at
+                FROM operating_expenses
+                {where_sql}
+                ORDER BY expense_date DESC, created_at DESC
+                """,
+                params,
+            ).fetchall()
+        return [
+            {
+                "id": row["id"],
+                "category": row["category"],
+                "amount": round(float(row["amount"] or 0), 2),
+                "expense_date": row["expense_date"],
+                "note": row["note"] or "",
+                "related_order_code": row["related_order_code"] or "",
+                "actor": row["actor"] or "",
+                "created_at": row["created_at"],
+            }
+            for row in rows
+        ]
+
+    def create_operating_expense(
+        self,
+        *,
+        category: str = "ship",
+        amount: float,
+        expense_date: str = "",
+        note: str = "",
+        related_order_code: str = "",
+        actor: str = "",
+    ) -> dict:
+        clean_cat = str(category or "ship").strip().lower() or "ship"
+        if clean_cat not in {"ship", "packaging", "other"}:
+            raise ValueError("Loại chi phí không hợp lệ (chỉ hỗ trợ ship, packaging, other).")
+        clean_amount = round(float(parse_positive_decimal(amount, "Số tiền chi phí")), 2)
+        clean_date = (
+            self._normalize_payment_date_text(expense_date)[:10]
+            if str(expense_date or "").strip()
+            else utc_now_iso()[:10]
+        )
+        clean_note = str(note or "").strip()
+        clean_order_code = str(related_order_code or "").strip()
+        clean_actor = str(actor or "").strip() or "Master Admin"
+        now = utc_now_iso()
+        exp_id = f"exp_{secrets.token_hex(6)}"
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO operating_expenses(id, category, amount, expense_date, note, related_order_code, actor, created_at)
+                VALUES(?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (exp_id, clean_cat, clean_amount, clean_date, clean_note, clean_order_code, clean_actor, now),
+            )
+            self._record_audit(
+                connection,
+                entity_type="expense",
+                entity_id=exp_id,
+                entity_name=clean_cat,
+                action="create",
+                actor=clean_actor,
+                message=f"Ghi nhận chi phí {clean_cat}: {clean_amount:,.0f} đ ({clean_date}).",
+            )
+        return {
+            "id": exp_id,
+            "category": clean_cat,
+            "amount": clean_amount,
+            "expense_date": clean_date,
+            "note": clean_note,
+            "related_order_code": clean_order_code,
+            "actor": clean_actor,
+            "created_at": now,
+        }
+
+    def delete_operating_expense(self, expense_id: str, *, actor: str = "") -> dict:
+        clean_id = str(expense_id or "").strip()
+        if not clean_id:
+            raise ValueError("Thiếu mã chi phí cần xóa.")
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT id, category, amount FROM operating_expenses WHERE id = ?",
+                (clean_id,),
+            ).fetchone()
+            if row is None:
+                raise ValueError("Không tìm thấy khoản chi phí.")
+            connection.execute("DELETE FROM operating_expenses WHERE id = ?", (clean_id,))
+            self._record_audit(
+                connection,
+                entity_type="expense",
+                entity_id=clean_id,
+                entity_name=str(row["category"] or ""),
+                action="delete",
+                actor=str(actor or "").strip() or "Master Admin",
+                message=f"Xóa chi phí {row['category']} ({float(row['amount'] or 0):,.0f} đ).",
+            )
+        return {"message": "Đã xóa khoản chi phí.", "id": clean_id}
+
+    def get_net_profit_summary(self, *, date_from: str = "", date_to: str = "") -> dict:
+        expenses = self.list_operating_expenses(date_from=date_from, date_to=date_to)
+        total_expenses = round(sum(float(e["amount"] or 0) for e in expenses), 2)
+        report = self.get_sales_profit_report(date_from=date_from, date_to=date_to) if hasattr(self, "get_sales_profit_report") else {}
+        gross_profit = round(float(report.get("gross_profit") or 0), 2)
+        revenue = round(float(report.get("revenue") or 0), 2)
+        return {
+            "revenue": revenue,
+            "gross_profit": gross_profit,
+            "total_expenses": total_expenses,
+            "net_profit": round(gross_profit - total_expenses, 2),
+            "expense_count": len(expenses),
+            "expenses": expenses,
+        }
+
+    def format_zalo_bill(self, cart_id: str) -> dict:
+        clean_id = str(cart_id or "").strip()
+        if not clean_id:
+            raise ValueError("Thiếu mã đơn hàng.")
+        with self._connect() as connection:
+            cart = self._get_cart_document(connection, clean_id)
+        items = cart.get("items") or []
+        lines = [
+            f"ĐƠN HÀNG {cart.get('orderCode') or clean_id}",
+            f"Khách: {cart.get('customerName') or 'Khách lẻ'}",
+        ]
+        if cart.get("shipAddress"):
+            lines.append(f"Địa chỉ: {cart.get('shipAddress')}")
+        lines.append("---")
+        subtotal = 0.0
+        for idx, item in enumerate(items, 1):
+            qty = float(item.get("inputQuantity") or item.get("quantity") or 0)
+            unit = str(item.get("inputUnit") or item.get("unit") or "").strip()
+            price = float(item.get("unitPrice") or item.get("unit_price") or 0)
+            line_disc = float(item.get("discountAmount") or item.get("discount_amount") or 0)
+            line_total = max(0.0, float(item.get("quantity") or 0) * price - line_disc)
+            subtotal += line_total
+            qty_str = f"{qty:g}"
+            lines.append(f"{idx}. {item.get('productName')} x {qty_str} {unit}: {int(round(line_total)):,}đ")
+        discount = float(cart.get("discountAmount") or 0)
+        total = max(0.0, subtotal - discount)
+        paid = float(cart.get("paidAmount") or 0)
+        if cart.get("paymentStatus") == "paid" and paid <= 0:
+            paid = total
+        remaining = max(0.0, total - paid)
+        lines.append("---")
+        if discount > 0:
+            lines.append(f"Giảm giá: -{int(round(discount)):,}đ")
+        lines.append(f"Tổng cộng: {int(round(total)):,}đ")
+        if remaining <= 0:
+            lines.append("Trạng thái: Đã thanh toán")
+        elif paid > 0:
+            lines.append(f"Đã thanh toán: {int(round(paid)):,}đ | Còn lại: {int(round(remaining)):,}đ")
+        else:
+            lines.append("Trạng thái: Chờ thanh toán")
+        return {
+            "cart_id": clean_id,
+            "order_code": cart.get("orderCode") or clean_id,
+            "total_amount": round(total, 2),
+            "bill_text": "\n".join(lines),
         }
 
     def mark_purchase_paid(
