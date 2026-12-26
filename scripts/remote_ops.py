@@ -34,11 +34,17 @@ def _strip_accents(text: str) -> str:
     return "".join(c for c in normalized if unicodedata.category(c) != "Mn").lower()
 
 
-def load_default_credentials() -> tuple[str, str, str]:
+def load_default_credentials(target_env: str = "") -> tuple[str, str, str]:
     """Lấy cấu hình URL và thông tin đăng nhập mặc định từ env hoặc system_config.json."""
-    default_url = os.environ.get("REMOTE_APP_URL", os.environ.get("PROD_APP_URL", "https://qts-home.duckdns.org/qltp/"))
-    default_user = os.environ.get("REMOTE_ADMIN_USER", os.environ.get("PROD_ADMIN_USER", ""))
-    default_pass = os.environ.get("REMOTE_ADMIN_PASSWORD", os.environ.get("PROD_ADMIN_PASSWORD", ""))
+    env_mode = (target_env or os.environ.get("REMOTE_ENV", "")).strip().lower()
+    if env_mode == "staging":
+        default_url = os.environ.get("STAGING_APP_URL", "https://qts-home.duckdns.org/qltp/")
+        default_user = os.environ.get("STAGING_ADMIN_USER", "")
+        default_pass = os.environ.get("STAGING_ADMIN_PASSWORD", "")
+    else:
+        default_url = os.environ.get("REMOTE_APP_URL", os.environ.get("PROD_APP_URL", "https://qts-home.duckdns.org/qltp/"))
+        default_user = os.environ.get("REMOTE_ADMIN_USER", os.environ.get("PROD_ADMIN_USER", ""))
+        default_pass = os.environ.get("REMOTE_ADMIN_PASSWORD", os.environ.get("PROD_ADMIN_PASSWORD", ""))
 
     if (not default_user or not default_pass) and CONFIG_PATH.is_file():
         try:
@@ -64,8 +70,9 @@ class RemoteStoreClient:
         username: str | None = None,
         password: str | None = None,
         insecure_ssl: bool = True,
+        target_env: str = "",
     ):
-        def_url, def_user, def_pass = load_default_credentials()
+        def_url, def_user, def_pass = load_default_credentials(target_env=target_env)
         self.base_url = (base_url or def_url).rstrip("/") + "/"
         self.username = username or def_user
         self.password = password or def_pass
