@@ -790,6 +790,10 @@ class InventoryStore:
                 connection.execute(
                     "ALTER TABLE carts ADD COLUMN committed_at TEXT"
                 )
+            if "paid_amount" not in cart_columns:
+                connection.execute(
+                    "ALTER TABLE carts ADD COLUMN paid_amount REAL NOT NULL DEFAULT 0"
+                )
             purchase_columns = {
                 row["name"] for row in connection.execute("PRAGMA table_info(purchases)").fetchall()
             }
@@ -831,6 +835,10 @@ class InventoryStore:
             if "ordered_at" not in purchase_columns:
                 connection.execute(
                     "ALTER TABLE purchases ADD COLUMN ordered_at TEXT"
+                )
+            if "paid_amount" not in purchase_columns:
+                connection.execute(
+                    "ALTER TABLE purchases ADD COLUMN paid_amount REAL NOT NULL DEFAULT 0"
                 )
             connection.execute(
                 """
@@ -2347,7 +2355,7 @@ class InventoryStore:
             cart_rows = connection.execute(
                 """
                 SELECT id, customer_id, customer_name, created_mode, status, payment_status, payment_method, payment_note,
-                       note, discount_amount, ship_address, created_at, updated_at,
+                       note, discount_amount, paid_amount, ship_address, created_at, updated_at,
                        committed_at, completed_at, cancelled_at, paid_at, order_code
                 FROM carts
                 ORDER BY datetime(updated_at) DESC, id
@@ -2383,6 +2391,8 @@ class InventoryStore:
                         "note": row["note"] or "",
                         "discountAmount": round(float(row["discount_amount"] or 0), 2),
                         "discount_amount": round(float(row["discount_amount"] or 0), 2),
+                        "paidAmount": round(float(row["paid_amount"] or 0), 2),
+                        "paid_amount": round(float(row["paid_amount"] or 0), 2),
                         "shipAddress": row["ship_address"] or "",
                         "ship_address": row["ship_address"] or "",
                         "createdAt": row["created_at"],
@@ -2402,7 +2412,7 @@ class InventoryStore:
             purchase_rows = connection.execute(
                 """
                 SELECT id, supplier_id, supplier_name, created_mode, note, payment_method, payment_note,
-                       source_type, source_code, source_name, status, discount_amount, created_at, updated_at,
+                       source_type, source_code, source_name, status, discount_amount, paid_amount, created_at, updated_at,
                        ordered_at, received_at, cancelled_at, paid_at, receipt_code
                 FROM purchases
                 ORDER BY datetime(updated_at) DESC, id
@@ -2496,6 +2506,8 @@ class InventoryStore:
                         "status": raw_status,
                         "discountAmount": round(float(row["discount_amount"] or 0), 2),
                         "discount_amount": round(float(row["discount_amount"] or 0), 2),
+                        "paidAmount": round(float(row["paid_amount"] or 0), 2),
+                        "paid_amount": round(float(row["paid_amount"] or 0), 2),
                         "createdAt": row["created_at"],
                         "updatedAt": row["updated_at"],
                         "orderedAt": ordered_at,
@@ -5291,6 +5303,7 @@ class InventoryStore:
         *,
         payment_status: str = "paid",
         paid_at: str | None = None,
+        paid_amount: float | None = None,
         payment_method: str = "",
         payment_note: str = "",
         actor: str = "",
@@ -5302,7 +5315,7 @@ class InventoryStore:
             raise ValueError("Thiếu mã đơn hàng cần cập nhật thanh toán.")
 
         clean_payment_status = str(payment_status or "paid").strip() or "paid"
-        if clean_payment_status not in {"unpaid", "paid"}:
+        if clean_payment_status not in {"unpaid", "partial", "paid"}:
             raise ValueError("Trạng thái thanh toán đơn hàng không hợp lệ.")
         clean_payment_method = self._normalize_payment_method(payment_method)
         clean_payment_note = self._normalize_payment_note(payment_note)
@@ -5314,8 +5327,28 @@ class InventoryStore:
             raise ValueError("Đơn hàng chỉ được cập nhật thanh toán sau khi đã xuất hàng.")
         if current_payment_status == "paid" and clean_payment_status != "paid":
             raise ValueError("Đơn hàng đã thanh toán không thể sửa ngược trạng thái.")
-        if clean_payment_status != "paid":
-            raise ValueError("Phiên bản hiện tại chỉ hỗ trợ đánh dấu đã thanh toán một lần.")
+        if clean_payment_status == "unpaid":
+            raise ValueError("Phiên bản hiện tại chỉ hỗ trợ đánh dấu đã thanh toán hoặc thanh toán từng phần.")
+
+        subtotal = sum(
+            float(i.get("quantity") or 0) * float(i.get("unitPrice") or i.get("unit_price") or 0)
+            - float(i.get("discountAmount") or i.get("discount_amount") or 0)
+            for i in (cart.get("items") or [])
+        )
+        cart_total = round(max(0.0, subtotal - float(cart.get("discountAmount") or 0)), 2)
+        current_paid = round(float(cart.get("paidAmount") or cart.get("paid_amount") or 0), 2)
+
+        if paid_amount is not None:
+            inc = round(float(paid_amount), 2)
+            if inc <= 0:
+                raise ValueError("Số tiền thanh toán phải lớn hơn 0.")
+            next_paid = round(min(cart_total, current_paid + inc), 2)
+            next_status = "paid" if next_paid >= cart_total - 0.01 else "partial"
+        elif clean_payment_status == "partial":
+            raise ValueError("Cần nhập số tiền thanh toán từng phần.")
+        else:
+            next_paid = cart_total
+            next_status = "paid"
 
         resolved_paid_at = (
             self._normalize_payment_date_text(paid_at)
@@ -5325,7 +5358,8 @@ class InventoryStore:
         connection.execute(
             """
             UPDATE carts
-            SET payment_status = 'paid',
+            SET payment_status = ?,
+                paid_amount = ?,
                 payment_method = ?,
                 payment_note = ?,
                 paid_at = ?,
@@ -5333,6 +5367,8 @@ class InventoryStore:
             WHERE id = ?
             """,
             (
+                next_status,
+                next_paid,
                 clean_payment_method,
                 clean_payment_note,
                 resolved_paid_at,
@@ -8357,6 +8393,7 @@ class InventoryStore:
         *,
         payment_status: str = "paid",
         paid_at: str | None = None,
+        paid_amount: float | None = None,
         payment_method: str = "",
         payment_note: str = "",
         actor_username: str = "",
@@ -8367,7 +8404,7 @@ class InventoryStore:
             raise ValueError("Thiếu mã đơn hàng cần cập nhật thanh toán.")
 
         clean_payment_status = str(payment_status or "paid").strip() or "paid"
-        if clean_payment_status not in {"unpaid", "paid"}:
+        if clean_payment_status not in {"unpaid", "partial", "paid"}:
             raise ValueError("Trạng thái thanh toán đơn hàng không hợp lệ.")
         clean_payment_method = self._normalize_payment_method(payment_method)
         clean_payment_note = self._normalize_payment_note(payment_note)
@@ -8380,6 +8417,7 @@ class InventoryStore:
                 clean_cart_id,
                 payment_status=clean_payment_status,
                 paid_at=paid_at,
+                paid_amount=paid_amount,
                 payment_method=clean_payment_method,
                 payment_note=clean_payment_note,
                 actor=actor,
@@ -8405,6 +8443,7 @@ class InventoryStore:
         *,
         discount_amount=None,
         paid_at: str | None = None,
+        paid_amount: float | None = None,
         payment_method: str = "",
         payment_note: str = "",
         actor: str = "",
@@ -8432,15 +8471,28 @@ class InventoryStore:
         if current_status not in {"received", "paid"}:
             raise ValueError("Phiếu nhập chỉ được cập nhật thanh toán sau khi đã nhập kho.")
 
+        subtotal_amount = float(self._get_purchase_subtotal_amount(target))
         next_discount_amount = (
             self._get_purchase_discount_amount(target)
             if discount_amount is None
             else self._validate_discount_amount(
                 discount_amount,
-                self._get_purchase_subtotal_amount(target),
+                subtotal_amount,
                 "Giảm giá khuyến mại phiếu nhập",
             )
         )
+        purchase_total = round(max(0.0, subtotal_amount - float(next_discount_amount or 0)), 2)
+        current_paid = round(float(target.get("paidAmount") or target.get("paid_amount") or 0), 2)
+        if paid_amount is not None:
+            inc = round(float(paid_amount), 2)
+            if inc <= 0:
+                raise ValueError("Số tiền thanh toán phải lớn hơn 0.")
+            next_paid = round(min(purchase_total, current_paid + inc), 2)
+            next_status = "paid" if next_paid >= purchase_total - 0.01 else "received"
+        else:
+            next_paid = purchase_total
+            next_status = "paid"
+
         resolved_paid_at = (
             self._normalize_payment_date_text(paid_at)
             or self._normalize_payment_date_text(target.get("paidAt") or target.get("paid_at"))
@@ -8454,9 +8506,11 @@ class InventoryStore:
             preview_purchases.append(
                 {
                     **purchase,
-                    "status": "paid",
+                    "status": next_status,
                     "discountAmount": next_discount_amount,
                     "discount_amount": next_discount_amount,
+                    "paidAmount": next_paid,
+                    "paid_amount": next_paid,
                     "paidAt": resolved_paid_at,
                     "paid_at": resolved_paid_at,
                     "paymentMethod": clean_payment_method,
@@ -8485,8 +8539,9 @@ class InventoryStore:
         connection.execute(
             """
             UPDATE purchases
-            SET status = 'paid',
+            SET status = ?,
                 discount_amount = ?,
+                paid_amount = ?,
                 payment_method = ?,
                 payment_note = ?,
                 paid_at = ?,
@@ -8494,7 +8549,9 @@ class InventoryStore:
             WHERE id = ?
             """,
             (
+                next_status,
                 next_discount_amount,
+                next_paid,
                 clean_payment_method,
                 clean_payment_note,
                 resolved_paid_at,
@@ -8537,6 +8594,7 @@ class InventoryStore:
         *,
         discount_amount=None,
         paid_at: str | None = None,
+        paid_amount: float | None = None,
         payment_method: str = "",
         payment_note: str = "",
         actor_username: str = "",
@@ -8556,6 +8614,7 @@ class InventoryStore:
                 clean_purchase_id,
                 discount_amount=discount_amount,
                 paid_at=paid_at,
+                paid_amount=paid_amount,
                 payment_method=clean_payment_method,
                 payment_note=clean_payment_note,
                 actor=actor,
@@ -8574,6 +8633,164 @@ class InventoryStore:
             "message": "Đã cập nhật thanh toán cho phiếu nhập.",
             "purchase": purchase,
             "purchases": canonical,
+        }
+
+    def update_customer(
+        self,
+        customer_id: str,
+        *,
+        name: str | None = None,
+        phone: str | None = None,
+        address: str | None = None,
+        zalo_url: str | None = None,
+        actor: str = "",
+    ) -> dict:
+        clean_id = str(customer_id or "").strip()
+        if not clean_id:
+            raise ValueError("Thiếu mã khách hàng cần cập nhật.")
+        updated_at = utc_now_iso()
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT id, name, phone, address, zalo_url, deleted_at FROM customers WHERE id = ?",
+                (clean_id,),
+            ).fetchone()
+            if row is None or row["deleted_at"]:
+                raise ValueError("Không tìm thấy khách hàng.")
+            next_name = str(row["name"] or "").strip() if name is None else str(name).strip()
+            if not next_name:
+                raise ValueError("Tên khách hàng không được để trống.")
+            next_phone = str(row["phone"] or "").strip() if phone is None else str(phone).strip()
+            next_address = str(row["address"] or "").strip() if address is None else str(address).strip()
+            next_zalo = str(row["zalo_url"] or "").strip() if zalo_url is None else str(zalo_url).strip()
+            connection.execute(
+                """
+                UPDATE customers
+                SET name = ?, phone = ?, address = ?, zalo_url = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (next_name, next_phone, next_address, next_zalo, updated_at, clean_id),
+            )
+            canonical = self._refresh_sync_collection_cache(
+                connection,
+                "customers",
+                updated_at=updated_at,
+            )
+            self._record_audit(
+                connection,
+                entity_type="customer",
+                entity_id=clean_id,
+                entity_name=next_name,
+                action="update",
+                actor=str(actor or "").strip() or "system",
+                message=f"Cập nhật thông tin khách hàng {next_name}.",
+            )
+        customer = next((c for c in canonical if str(c.get("id") or "") == clean_id), None)
+        return {
+            "message": "Đã cập nhật thông tin khách hàng.",
+            "customer": customer,
+            "customers": canonical,
+        }
+
+    def get_debt_summary(self) -> dict:
+        with self._connect() as connection:
+            carts = self._load_sync_collection_from_tables(connection, "carts")
+            purchases = self._load_sync_collection_from_tables(connection, "purchases")
+
+        cust_map: dict[str, dict] = {}
+        total_receivable = 0.0
+        for cart in carts:
+            if str(cart.get("status") or "") != "completed":
+                continue
+            p_status = str(cart.get("paymentStatus") or "unpaid")
+            if p_status == "paid":
+                continue
+            subtotal = sum(
+                float(i.get("quantity") or 0) * float(i.get("unitPrice") or i.get("unit_price") or 0)
+                - float(i.get("discountAmount") or i.get("discount_amount") or 0)
+                for i in (cart.get("items") or [])
+            )
+            total_amt = round(max(0.0, subtotal - float(cart.get("discountAmount") or 0)), 2)
+            paid_amt = round(float(cart.get("paidAmount") or 0), 2)
+            remaining = round(max(0.0, total_amt - paid_amt), 2)
+            if remaining <= 0:
+                continue
+            cname = str(cart.get("customerName") or "Khách lẻ").strip()
+            cid = str(cart.get("customerId") or cname).strip()
+            key = cid or cname.lower()
+            entry = cust_map.setdefault(
+                key,
+                {
+                    "customer_id": str(cart.get("customerId") or ""),
+                    "customer_name": cname,
+                    "order_count": 0,
+                    "total_amount": 0.0,
+                    "paid_amount": 0.0,
+                    "remaining_amount": 0.0,
+                    "orders": [],
+                },
+            )
+            entry["order_count"] += 1
+            entry["total_amount"] = round(entry["total_amount"] + total_amt, 2)
+            entry["paid_amount"] = round(entry["paid_amount"] + paid_amt, 2)
+            entry["remaining_amount"] = round(entry["remaining_amount"] + remaining, 2)
+            entry["orders"].append({
+                "id": cart.get("id"),
+                "order_code": cart.get("orderCode") or cart.get("id"),
+                "total_amount": total_amt,
+                "paid_amount": paid_amt,
+                "remaining_amount": remaining,
+                "payment_status": p_status,
+            })
+            total_receivable = round(total_receivable + remaining, 2)
+
+        sup_map: dict[str, dict] = {}
+        total_payable = 0.0
+        for pu in purchases:
+            if str(pu.get("status") or "") != "received":
+                continue
+            subtotal = sum(
+                float(i.get("quantity") or 0) * float(i.get("unitCost") or i.get("unit_cost") or 0)
+                - float(i.get("discountAmount") or i.get("discount_amount") or 0)
+                for i in (pu.get("items") or [])
+            )
+            total_amt = round(max(0.0, subtotal - float(pu.get("discountAmount") or 0)), 2)
+            paid_amt = round(float(pu.get("paidAmount") or 0), 2)
+            remaining = round(max(0.0, total_amt - paid_amt), 2)
+            if remaining <= 0:
+                continue
+            sname = str(pu.get("supplierName") or "NCC").strip()
+            sid = str(pu.get("supplierId") or sname).strip()
+            key = sid or sname.lower()
+            entry = sup_map.setdefault(
+                key,
+                {
+                    "supplier_id": str(pu.get("supplierId") or ""),
+                    "supplier_name": sname,
+                    "purchase_count": 0,
+                    "total_amount": 0.0,
+                    "paid_amount": 0.0,
+                    "remaining_amount": 0.0,
+                    "purchases": [],
+                },
+            )
+            entry["purchase_count"] += 1
+            entry["total_amount"] = round(entry["total_amount"] + total_amt, 2)
+            entry["paid_amount"] = round(entry["paid_amount"] + paid_amt, 2)
+            entry["remaining_amount"] = round(entry["remaining_amount"] + remaining, 2)
+            entry["purchases"].append({
+                "id": pu.get("id"),
+                "receipt_code": pu.get("receiptCode") or pu.get("id"),
+                "total_amount": total_amt,
+                "paid_amount": paid_amt,
+                "remaining_amount": remaining,
+            })
+            total_payable = round(total_payable + remaining, 2)
+
+        return {
+            "customer_debts": sorted(cust_map.values(), key=lambda x: x["remaining_amount"], reverse=True),
+            "supplier_debts": sorted(sup_map.values(), key=lambda x: x["remaining_amount"], reverse=True),
+            "total_receivable": total_receivable,
+            "total_payable": total_payable,
         }
 
     def mark_purchase_paid(
