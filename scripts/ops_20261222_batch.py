@@ -43,10 +43,53 @@ def get_product_stock(client: RemoteStoreClient, product_id: int) -> float:
     return 0.0
 
 
+def inspect_20261222(client: RemoteStoreClient) -> int:
+    state = client._request("GET", "api/state")
+    print("=== ĐƠN HÀNG NGÀY 2026-12-22 TRÊN PRODUCTION ===")
+    matched_carts = []
+    for cart in state.get("carts") or []:
+        created_at = str(cart.get("createdAt") or "")
+        paid_at = str(cart.get("paidAt") or "")
+        if created_at.startswith("2026-12-22") or paid_at.startswith("2026-12-22"):
+            matched_carts.append(cart)
+
+    if not matched_carts:
+        print("  [!] Không tìm thấy đơn hàng nào có createdAt/paidAt = 2026-12-22!")
+    for idx, cart in enumerate(matched_carts, 1):
+        items = cart.get("items") or []
+        subtotal = sum(float(i.get("quantity") or 0) * float(i.get("unitPrice") or i.get("unit_price") or 0) for i in items)
+        discount = float(cart.get("discountAmount") or cart.get("discount_amount") or 0)
+        total = max(0.0, subtotal - discount)
+        items_str = ", ".join(
+            f"{i.get('productName') or i.get('product_name')} x{i.get('quantity')} ({int(float(i.get('unitPrice') or i.get('unit_price') or 0)):,}đ)"
+            for i in items
+        )
+        print(
+            f"  {idx}. {cart.get('orderCode') or cart.get('id')} | {cart.get('customerName')} "
+            f"| status={cart.get('status')} | pay={cart.get('paymentStatus')} "
+            f"| created={cart.get('createdAt')} | paidAt={cart.get('paidAt')} "
+            f"| giảm={int(discount):,}đ | tổng={int(total):,}đ | [{items_str}]"
+        )
+
+    print("\n=== PHIẾU NHẬP CHỊ CHÍNH & CHỊ DUNG CHAY (GẦN ĐÂY) ===")
+    for pu in state.get("purchases") or []:
+        sup_norm = _strip_accents(str(pu.get("supplierName") or pu.get("supplier") or ""))
+        if ("chinh" in sup_norm or "dung chay" in sup_norm) and str(pu.get("createdAt") or "").startswith("2026-12"):
+            print(
+                f"  - {pu.get('id')} | {pu.get('supplierName') or pu.get('supplier')} "
+                f"| status={pu.get('status')} | pay={pu.get('paymentStatus')} "
+                f"| receivedAt={pu.get('receivedAt')} | paidAt={pu.get('paidAt')}"
+            )
+    return 0
+
+
 def main() -> int:
     client = RemoteStoreClient()
     client.login()
     print(f"[*] Kết nối thành công tới: {client.base_url}")
+
+    if "--inspect" in sys.argv:
+        return inspect_20261222(client)
 
     state = client._request("GET", "api/state")
     purchases = state.get("purchases") or []
