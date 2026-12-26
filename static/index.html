@@ -1028,6 +1028,42 @@
 
         <div id="reportSummaryCards" class="hero-stats report-summary-grid"></div>
 
+        <section id="reportNetProfitSection" class="sales-card">
+          <div class="subheading">
+            <div>
+              <p class="panel-kicker">Lãi ròng &amp; Chi phí vận hành</p>
+              <h3>Chi phí ngoài nhập hàng (ship, bao bì, điện nước...)</h3>
+            </div>
+          </div>
+          <div id="reportNetProfitSummary" class="hero-stats report-summary-grid"></div>
+          <form id="expenseForm" class="quick-doc-grid">
+            <label>
+              <span>Ngày chi</span>
+              <input id="expenseDateInput" type="date" required>
+            </label>
+            <label>
+              <span>Danh mục</span>
+              <select id="expenseCategoryInput" required>
+                <option value="ship">Ship / Vận chuyển</option>
+                <option value="packaging">Bao bì / Đóng gói</option>
+                <option value="other">Chi phí khác</option>
+              </select>
+            </label>
+            <label>
+              <span>Số tiền</span>
+              <input id="expenseAmountInput" type="number" min="1" step="any" placeholder="VD: 50000" required>
+            </label>
+            <label>
+              <span>Ghi chú</span>
+              <input id="expenseNoteInput" type="text" maxlength="160" placeholder="Chi tiết khoản chi">
+            </label>
+            <div class="quick-doc-line-actions">
+              <button type="submit" class="primary-button compact-button">+ Thêm chi phí</button>
+            </div>
+          </form>
+          <div id="reportExpenseList" class="report-list"></div>
+        </section>
+
         <div class="sales-columns report-columns">
           <section id="reportTrendSection" class="sales-card">
             <div class="subheading">

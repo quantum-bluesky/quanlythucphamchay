@@ -187,6 +187,13 @@ import {
   refreshReportsButton,
   clearReportDateFilterButton,
   reportSummaryCards,
+  reportNetProfitSummary,
+  expenseForm,
+  expenseDateInput,
+  expenseCategoryInput,
+  expenseAmountInput,
+  expenseNoteInput,
+  reportExpenseList,
   reportMonthTrend,
   forecastList,
   reportProductActivity,
@@ -1350,6 +1357,9 @@ function getReportsAdminUi() {
         reportEndDateInput,
         reportRangeSelect,
         reportSummaryCards,
+        reportNetProfitSummary,
+        expenseDateInput,
+        reportExpenseList,
         reportMonthTrend,
         forecastList,
         reportProductActivity,
@@ -5418,6 +5428,22 @@ async function refreshReportData({ sessionActivity = "active" } = {}) {
       { sessionActivity },
     );
     state.receiptHistory = receiptHistoryPayload.history || [];
+    const npParams = new URLSearchParams();
+    if (hasCompleteReportDateFilter()) {
+      npParams.set("date_from", state.reportStartDate);
+      npParams.set("date_to", state.reportEndDate);
+    } else if (state.reportFocusMonth && /^\d{4}-\d{2}$/.test(state.reportFocusMonth)) {
+      const [y, m] = state.reportFocusMonth.split("-").map(Number);
+      const lastDay = new Date(y, m, 0).getDate();
+      npParams.set("date_from", `${state.reportFocusMonth}-01`);
+      npParams.set("date_to", `${state.reportFocusMonth}-${String(lastDay).padStart(2, "0")}`);
+    }
+    const [netProfitData, expensesData] = await Promise.all([
+      apiRequest(`/api/reports/net-profit?${npParams.toString()}`, { sessionActivity }),
+      apiRequest(`/api/expenses?${npParams.toString()}`, { sessionActivity }),
+    ]);
+    state.netProfitReport = netProfitData || null;
+    state.expensesList = expensesData?.expenses || [];
   }
   return state.reports;
 }
@@ -7868,6 +7894,12 @@ registerReportsAdminControllerEvents({
     refreshReportsButton,
     clearReportDateFilterButton,
     reportFiltersToggleButton,
+    expenseForm,
+    expenseDateInput,
+    expenseCategoryInput,
+    expenseAmountInput,
+    expenseNoteInput,
+    reportExpenseList,
     adminLoginForm,
     adminUsernameInput,
     adminPasswordInput,

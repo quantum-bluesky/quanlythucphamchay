@@ -760,3 +760,8 @@ Chạy `npm run test:integration -- tests/integration/unit-quantity-roundtrip.sp
 - `tests/integration/payments-partial-debts.spec.js`: kiểm tra nhập số tiền trả từng phần (`Lưu trả một phần`), hiển thị số tiền đã trả/còn lại và mở bảng `Tổng hợp công nợ` (`/api/reports/debts`).
 - Chạy: `npx playwright test tests/integration/payments-partial-debts.spec.js --reporter=line`
 
+### UI Chi phí vận hành & Lãi ròng (`IT-REP-02`)
+
+- `tests/integration/reports-net-profit-expenses.spec.js`: kiểm tra thêm chi phí vận hành, cập nhật thẻ `Chi phí vận hành` / `Lãi ròng`, và xóa chi phí trên màn `8. Báo cáo`.
+- Chạy: `npx playwright test tests/integration/reports-net-profit-expenses.spec.js --reporter=line`
+
