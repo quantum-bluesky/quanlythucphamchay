@@ -98,6 +98,8 @@ jobs:
             python scripts/remote_ops.py deploy-release --manifest data/staged_releases/dec12_khai_tam/04_cha_thi_la.json --supplier-query "Chay Khai Tâm"
             python scripts/remote_ops.py deploy-release --manifest data/staged_releases/dec13_khai_tam/02_gio_pho_tai.json --supplier-query "Chay Khai Tâm"
             python scripts/remote_ops.py history 117 2 141 143
+          elif [ "$OP" = "ops-20261222-batch" ]; then
+            python scripts/ops_20261222_batch.py
           else
             ALLOW_CREATE_FLAG=""
             if [ "${{ github.event.inputs.allow_create_supplier }}" = "true" ]; then
