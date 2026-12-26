@@ -174,6 +174,9 @@ import {
   paymentDateFrom,
   paymentDateTo,
   paymentResetFiltersButton,
+  paymentDebtsToggleButton,
+  paymentDebtsSummaryText,
+  paymentDebtsBody,
   paymentSummaryCards,
   paymentDetailPanel,
   paymentDocumentList,
@@ -1314,6 +1317,9 @@ function getPaymentsUi() {
         paymentMethodFilter,
         paymentDateFrom,
         paymentDateTo,
+        paymentDebtsToggleButton,
+        paymentDebtsSummaryText,
+        paymentDebtsBody,
         paymentSummaryCards,
         paymentDetailPanel,
         paymentDocumentList,
@@ -3300,34 +3306,49 @@ async function shipCart(cartId, { shipDate = "" } = {}) {
   }
 }
 
-async function updateCartPaymentDetails(cartId, { paymentStatus = "paid", paidAt = "", paymentMethod = "", paymentNote = "" } = {}) {
+async function updateCartPaymentDetails(cartId, { paymentStatus = "paid", paidAmount = undefined, paidAt = "", paymentMethod = "", paymentNote = "" } = {}) {
+  const payload = {
+    cart_id: cartId,
+    payment_status: paymentStatus,
+    paid_at: paidAt || "",
+    payment_method: paymentMethod || "",
+    payment_note: paymentNote || "",
+  };
+  if (paidAmount !== undefined && paidAmount !== null && paidAmount !== "") {
+    payload.paid_amount = Number(paidAmount);
+  }
   const data = await apiRequest("/api/carts/payment", {
     method: "POST",
-    body: JSON.stringify({
-      cart_id: cartId,
-      payment_status: paymentStatus,
-      paid_at: paidAt || "",
-      payment_method: paymentMethod || "",
-      payment_note: paymentNote || "",
-    }),
+    body: JSON.stringify(payload),
   });
   await refreshData();
   return data;
 }
 
-async function updatePurchasePaymentDetails(purchaseId, { paidAt = "", paymentMethod = "", paymentNote = "" } = {}) {
+async function updatePurchasePaymentDetails(purchaseId, { paymentStatus = "paid", paidAmount = undefined, paidAt = "", paymentMethod = "", paymentNote = "" } = {}) {
   const purchase = state.purchases.find((entry) => entry.id === purchaseId) || null;
+  const payload = {
+    purchase_id: purchaseId,
+    payment_status: paymentStatus,
+    discount_amount: purchase?.discountAmount || purchase?.discount_amount || 0,
+    paid_at: paidAt || "",
+    payment_method: paymentMethod || "",
+    payment_note: paymentNote || "",
+  };
+  if (paidAmount !== undefined && paidAmount !== null && paidAmount !== "") {
+    payload.paid_amount = Number(paidAmount);
+  }
   const data = await apiRequest("/api/purchases/payment", {
     method: "POST",
-    body: JSON.stringify({
-      purchase_id: purchaseId,
-      discount_amount: purchase?.discountAmount || purchase?.discount_amount || 0,
-      paid_at: paidAt || "",
-      payment_method: paymentMethod || "",
-      payment_note: paymentNote || "",
-    }),
+    body: JSON.stringify(payload),
   });
   await refreshData();
+  return data;
+}
+
+async function loadPaymentDebtsReport() {
+  const data = await apiRequest("/api/reports/debts");
+  state.paymentManagement.debtsData = data;
   return data;
 }
 
@@ -7817,6 +7838,8 @@ registerPaymentsControllerEvents({
     paymentDateFrom,
     paymentDateTo,
     paymentResetFiltersButton,
+    paymentDebtsToggleButton,
+    paymentDebtsBody,
     paymentDetailPanel,
     paymentDocumentList,
   },
@@ -7826,6 +7849,7 @@ registerPaymentsControllerEvents({
     openPurchaseDocumentById,
     updateCartPaymentDetails,
     updatePurchasePaymentDetails,
+    loadPaymentDebtsReport,
   },
   renderers: {
     renderPaymentsScreen,

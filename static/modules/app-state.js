@@ -161,6 +161,8 @@ export const state = {
     methodFilter: "all",
     dateFrom: "",
     dateTo: "",
+    debtsOpen: false,
+    debtsData: null,
     selectedCustomerDocumentId: "",
     selectedSupplierDocumentId: "",
   },
