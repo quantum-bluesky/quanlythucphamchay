@@ -337,6 +337,20 @@ Mặc định nên:
 - đã biết một dependency tooling cần có: `PyYAML` cho workflow Git Issue / `quick_validate.py`
 - Đối với môi trường Windows, khi thực thi lệnh CLI bị thiếu các công cụ Unix (như `grep`, `tail`, `head`...), tuyệt đối phải ưu tiên dùng công cụ có sẵn của Agent (`grep_search`, `view_file`) hoặc các lệnh PowerShell tương đương (`Select-String`, `Get-Content`) để công việc không bị gián đoạn. Đồng thời, nếu việc thiếu tool gây khó khăn lớn, hãy chủ động thông báo và hướng dẫn người dùng cài đặt các gói hỗ trợ (như Git Bash, GnuWin32, WSL) để môi trường hoạt động được êm ả.
 
+## Quy trình vận hành & deploy Staging/Production từ môi trường Agent
+
+- **Nguyên tắc thứ tự môi trường**: mọi thao tác dữ liệu và kiểm chứng phải chạy trên **Staging** trước, chỉ đẩy lên **Production** sau khi người dùng xác nhận.
+- **Biến môi trường (đã cấu hình sẵn trong Antigravity Environments & Network Secrets)**:
+  - **Staging (mặc định)**: `STAGING_APP_URL`, `STAGING_ADMIN_USER`, `STAGING_ADMIN_PASSWORD`
+  - **Production (chỉ dùng khi chỉ định `--env prod` / `REMOTE_ENV=prod`)**: `PROD_APP_URL`, `PROD_ADMIN_USER`, `PROD_ADMIN_PASSWORD`
+  - **Deploy Staging qua API**: `API_DEPLOY_URL` + `DEPLOY_API_TOKEN` (Authorization Bearer token qua proxy), với `site_id=qltp`.
+- **Cách thực thi** (từ nhánh `ops/deploy-banh-bao-chay` hoặc dùng `scripts/remote_ops.py`):
+  - Kiểm tra kết nối Staging: `python scripts/remote_ops.py status`
+  - Kiểm tra kết nối Production: `python scripts/remote_ops.py --env prod status`
+  - Kiểm tra trạng thái deploy Staging: `python scripts/remote_ops.py deploy-staging --site-id qltp --mode status`
+  - Deploy code mới trên `dev` lên Staging: `python scripts/remote_ops.py deploy-staging --site-id qltp --mode stream`
+  - Lưu ý bảo mật: tuyệt đối **không** in/log giá trị các biến mật khẩu, token hoặc URL nhạy cảm ra console hay commit vào git.
+
 ## Prompt khởi động tốt cho Codex ở repo này
 
 ```text
