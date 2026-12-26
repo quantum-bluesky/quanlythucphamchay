@@ -173,6 +173,8 @@ export const state = {
   inventoryAdjustmentReasons: {},
   inventoryReceiptDraft: {
     collapsed: true,
+    adjustmentType: "inventory_adjustment",
+    documentDate: "",
     productText: "",
     quantityDelta: "",
     batchCode: "",

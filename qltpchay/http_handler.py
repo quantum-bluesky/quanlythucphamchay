@@ -1531,6 +1531,10 @@ def create_handler(store, admin_sessions, system_config: dict | None = None):
                     return
 
                 if route == "/api/orders/quick-create":
+                    wants_zero = bool(payload.get("allow_zero_price") or payload.get("is_gift"))
+                    actor_name = self._get_current_username() or ""
+                    if wants_zero and not actor_name and self.server.system_config.get("EnableLogin"):
+                        raise ValueError("Cần đăng nhập để xuất đơn giá 0đ (biếu/tặng).")
                     result = store.create_quick_sale(
                         target_cart_id=payload.get("target_cart_id", ""),
                         customer_id=payload.get("customer_id", ""),
@@ -1543,7 +1547,8 @@ def create_handler(store, admin_sessions, system_config: dict | None = None):
                         mark_paid=bool(payload.get("mark_paid")),
                         payment_method=payload.get("payment_method", ""),
                         payment_note=payload.get("payment_note", ""),
-                        actor_username=self._get_current_username() or "",
+                        actor_username=actor_name,
+                        allow_zero_price=wants_zero,
                     )
                     self._send_json(
                         HTTPStatus.CREATED,
@@ -2059,6 +2064,8 @@ def create_handler(store, admin_sessions, system_config: dict | None = None):
                         reason=payload.get("reason", ""),
                         note=payload.get("note", ""),
                         actor=self._get_current_username() or "",
+                        document_date=payload.get("document_date", ""),
+                        adjustment_type=payload.get("adjustment_type", "inventory_adjustment"),
                     )
                     self._send_json(
                         HTTPStatus.CREATED,

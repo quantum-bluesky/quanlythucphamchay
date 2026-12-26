@@ -2019,14 +2019,17 @@ class InventoryStore:
         self,
         connection: sqlite3.Connection,
         grouped_items: dict[int, dict],
+        *,
+        allow_zero_price: bool = False,
     ) -> list[dict]:
         cart_items: list[dict] = []
         for product_id, grouped_item in grouped_items.items():
             product = self._get_product_or_raise(connection, product_id)
             # Issue online order pricing: public clients only submit product and quantity.
-            # Use the server-side default sale price when no positive line price is supplied.
+            # Use the server-side default sale price when no positive line price is supplied,
+            # unless allow_zero_price=True (#Issue186 gift/promo export by authenticated user).
             unit_price = float(grouped_item.get("unit_price") or 0)
-            if unit_price <= 0:
+            if unit_price <= 0 and not (allow_zero_price and grouped_item.get("explicit_zero_price")):
                 unit_price = float(product["sale_price"] or product["price"] or 0)
             cart_items.append(
                 {
@@ -4683,6 +4686,10 @@ class InventoryStore:
                 raw_item.get("unit_price") or raw_item.get("unitPrice") or 0,
                 "Giá bán",
             )
+            explicit_zero_price = (
+                (("unit_price" in raw_item or "unitPrice" in raw_item) and float(unit_price) == 0)
+                or bool(raw_item.get("is_gift") or raw_item.get("isGift"))
+            )
             discount_amount = parse_non_negative_decimal(
                 raw_item.get("discount_amount") or raw_item.get("discountAmount") or 0,
                 "Khuyến mại dòng",
@@ -4694,6 +4701,7 @@ class InventoryStore:
                 existing["input_quantity"] += input_quantity
                 existing["discount_amount"] = existing.get("discount_amount", Decimal("0")) + discount_amount
                 existing["unit_price"] = unit_price
+                existing["explicit_zero_price"] = explicit_zero_price
                 existing["conversion_factor"] = conversion_factor
                 existing["input_unit"] = input_unit
                 if item_note:
@@ -4706,6 +4714,7 @@ class InventoryStore:
                 "conversion_factor": conversion_factor,
                 "input_unit": input_unit,
                 "unit_price": unit_price,
+                "explicit_zero_price": explicit_zero_price,
                 "discount_amount": discount_amount,
                 "note": item_note,
             }
@@ -8633,6 +8642,7 @@ class InventoryStore:
         payment_note: str = "",
         actor_username: str = "",
         target_cart_id: str = "",
+        allow_zero_price: bool = False,
     ) -> dict:
         clean_final_status = self._normalize_quick_sale_final_status(final_status)
         if mark_paid and clean_final_status != "completed":
@@ -8651,7 +8661,11 @@ class InventoryStore:
             grouped_items = self._group_sale_items(items or [])
             if not grouped_items:
                 raise ValueError("Đơn hàng phải có ít nhất một mặt hàng.")
-            cart_items = self._build_cart_items_from_grouped_sale_items(connection, grouped_items)
+            cart_items = self._build_cart_items_from_grouped_sale_items(
+                connection,
+                grouped_items,
+                allow_zero_price=allow_zero_price,
+            )
             
             if clean_target_cart_id:
                 try:
@@ -10243,18 +10257,35 @@ class InventoryStore:
         reason: str,
         actor: str = "",
         note: str = "",
+        document_date: str = "",
+        adjustment_type: str = "inventory_adjustment",
     ) -> dict:
         clean_reason = (reason or "").strip()
         clean_actor = (actor or "").strip() or "Master Admin"
         clean_note = (note or "").strip()
+        clean_type = str(adjustment_type or "inventory_adjustment").strip().lower()
+        if clean_type not in {"inventory_adjustment", "internal_use", "spoilage"}:
+            raise ValueError("Loại phiếu điều chỉnh không hợp lệ.")
         if not clean_reason:
             raise ValueError("Lý do điều chỉnh là bắt buộc.")
         if not items:
             raise ValueError("Phiếu điều chỉnh đang trống.")
 
-        now = utc_now_iso()
+        now = self._normalize_document_event_at(document_date, "Ngày chứng từ điều chỉnh") or utc_now_iso()
+        prefix_map = {
+            "inventory_adjustment": "DC",
+            "internal_use": "ND",
+            "spoilage": "HH",
+        }
+        receipt_prefix = prefix_map[clean_type]
+        type_label_map = {
+            "inventory_adjustment": "Phiếu điều chỉnh",
+            "internal_use": "Phiếu nhà dùng / xuất nội bộ",
+            "spoilage": "Phiếu hao hụt",
+        }
+        receipt_label = type_label_map[clean_type]
         receipt_suffix = hashlib.sha1(f"{clean_reason}-{clean_actor}-{now}".encode("utf-8")).hexdigest()[:6]
-        receipt_code = f"DC-{datetime.now().strftime('%Y%m%d-%H%M%S')}-{receipt_suffix}"
+        receipt_code = f"{receipt_prefix}-{datetime.now().strftime('%Y%m%d-%H%M%S')}-{receipt_suffix}"
 
         with self._connect() as connection:
             transactions = []
@@ -10264,6 +10295,7 @@ class InventoryStore:
                 connection,
                 receipt_code=receipt_code,
                 receipt_type="inventory_adjustment",
+                source_type=clean_type,
                 actor=clean_actor,
                 reason=clean_reason,
                 note=clean_note,
@@ -10290,7 +10322,7 @@ class InventoryStore:
                     )
 
                 transaction_note = (
-                    f"Phiếu điều chỉnh {receipt_code} | Người chỉnh: {clean_actor} | Lý do: {clean_reason}"
+                    f"{receipt_label} {receipt_code} | Người chỉnh: {clean_actor} | Lý do: {clean_reason}"
                 )
                 if clean_note:
                     transaction_note += f" | {clean_note}"
@@ -10312,7 +10344,7 @@ class InventoryStore:
                         unit_cost=Decimal(str(product["price"] or 0)),
                         received_at=now,
                         source_receipt_code=receipt_code,
-                        source_receipt_type="inventory_adjustment",
+                        source_receipt_type=clean_type,
                         source_transaction_id=int(cursor.lastrowid),
                         transaction_id=int(cursor.lastrowid),
                         batch_code=clean_batch_code,
@@ -10385,6 +10417,9 @@ class InventoryStore:
 
         return {
             "receipt_code": receipt_code,
+            "receipt_type": "inventory_adjustment",
+            "source_type": clean_type,
+            "adjustment_type": clean_type,
             "reason": clean_reason,
             "actor": clean_actor,
             "note": clean_note,

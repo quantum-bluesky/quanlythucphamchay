@@ -494,6 +494,14 @@ export function registerInventoryControllerEvents(contract) {
     }
   });
 
+  dom.inventoryReceiptTypeSelect?.addEventListener("change", (event) => {
+    state.inventoryReceiptDraft.adjustmentType = event.target.value || "inventory_adjustment";
+  });
+
+  dom.inventoryReceiptDateInput?.addEventListener("input", (event) => {
+    state.inventoryReceiptDraft.documentDate = event.target.value || "";
+  });
+
   dom.inventoryReceiptReasonInput?.addEventListener("input", (event) => {
     state.inventoryReceiptDraft.reason = event.target.value;
   });
