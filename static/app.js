@@ -2091,6 +2091,7 @@ function resetQuickSaleDraft() {
     productText: "",
     quantity: "1",
     unitPrice: "",
+    isGift: false,
     finalStatus: "completed",
     markPaid: false,
     items: [],

@@ -245,6 +245,7 @@ Mục tiêu:
 | 186 | `IT-REL-450` | `tests/integration/release-v450-ops.spec.js` | `npx playwright test tests/integration/release-v450-ops.spec.js --reporter=line` |
 | 187 | `IT-ORD-10` | `tests/integration/order-source-badge.spec.js` | `npx playwright test tests/integration/order-source-badge.spec.js --reporter=line` |
 | 188 | `IT-PAY-02` | `tests/integration/payments-search-filters.spec.js` | `npx playwright test tests/integration/payments-search-filters.spec.js --reporter=line` |
+| 189 | `IT-QUICK-08` | `tests/integration/quick-sale-gift-zero.spec.js` | `npx playwright test tests/integration/quick-sale-gift-zero.spec.js --reporter=line` |
 
 ## 3. Test factory Flask
 

@@ -1,9 +1,9 @@
 {
-  "app_version": "4.5.2",
+  "app_version": "4.5.3",
   "files": {
     "app.js": {
       "counter": 1,
-      "sha256": "9b5592176e4f650164eb6cc87e48e987c716d3ac1d393ddf73dad9220146aed2"
+      "sha256": "8573fc8d11da587d00f11e4de7d9c109af8821d7b64a02fd5a7585d255863781"
     },
     "bootstrap.js": {
       "counter": 1,
@@ -46,8 +46,8 @@
       "sha256": "c45d02f570e639549a4a768431381aa18d3f79a492ee5068162681515f085d09"
     },
     "modules/controllers/sales-controller.js": {
-      "counter": 1,
-      "sha256": "95df39405d8362bd5221137fc6fc7c14191639c26830e67174fab25ad102dcdf"
+      "counter": 3,
+      "sha256": "28f4db4035bfc313830f200e2b8e29694b1a53ab14fcb9022bd64d55bd42d070"
     },
     "modules/dom.js": {
       "counter": 1,
@@ -115,7 +115,7 @@
     },
     "modules/ui/sales-ui.js": {
       "counter": 1,
-      "sha256": "a307ac1e0d2807a1b387129f14ac76d5386abd581c331fb92b6fb99256349033"
+      "sha256": "1008558b19e02130cf6c1e7e37f4b38331fcc6c92c6b4a08477ec652dce5d6d8"
     },
     "modules/unit-quantity-editor.js": {
       "counter": 1,

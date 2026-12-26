@@ -146,6 +146,7 @@ export function registerSalesControllerEvents(contract) {
     state.quickSaleDraft.productText = String(dom.quickSalePanel.querySelector("#quickSaleProductInput")?.value || "").trim();
     state.quickSaleDraft.quantity = String(dom.quickSalePanel.querySelector("#quickSaleQuantityInput")?.value || "").trim() || "1";
     state.quickSaleDraft.unitPrice = String(dom.quickSalePanel.querySelector("#quickSaleUnitPriceInput")?.value || "").trim();
+    state.quickSaleDraft.isGift = Boolean(dom.quickSalePanel.querySelector("#quickSaleGiftInput")?.checked);
     state.quickSaleDraft.lineDiscount = String(dom.quickSalePanel.querySelector("#quickSaleLineDiscountInput")?.value || "").trim();
     state.quickSaleDraft.conversionFactor = String(dom.quickSalePanel.querySelector("#quickSaleUnitSelect")?.value || "1").trim();
     state.quickSaleDraft.unitName = dom.quickSalePanel.querySelector("#quickSaleUnitSelect")?.options?.[dom.quickSalePanel.querySelector("#quickSaleUnitSelect").selectedIndex]?.dataset?.unitName || "";
@@ -179,7 +180,9 @@ export function registerSalesControllerEvents(contract) {
     const inputQuantity = Number(draft.quantity || 0);
     const conversionFactor = Number(draft.conversionFactor || 1);
     const quantity = inputQuantity * conversionFactor;
-    const unitPrice = Number(draft.unitPrice || product.sale_price || 0);
+    const isGift = Boolean(draft.isGift);
+    const rawUnitPrice = isGift ? 0 : (draft.unitPrice !== "" ? Number(draft.unitPrice) : Number(product.sale_price || 0));
+    const unitPrice = Number.isFinite(rawUnitPrice) ? rawUnitPrice : 0;
     if (!Number.isFinite(quantity) || quantity <= 0) {
       actions.showToast("Số lượng phải lớn hơn 0.", true);
       return;
@@ -198,11 +201,12 @@ export function registerSalesControllerEvents(contract) {
       actions.showToast("Giảm giá dòng không được vượt quá thành tiền.", true);
       return;
     }
-    const existing = (draft.items || []).find((item) => Number(item.productId) === Number(product.id));
+    const existing = (draft.items || []).find((item) => Number(item.productId) === Number(product.id) && Boolean(item.isGift) === isGift);
     if (existing) {
       existing.quantity = Number((Number(existing.quantity || 0) + quantity).toFixed(2));
       existing.inputQuantity = Number((Number(existing.inputQuantity || 0) + inputQuantity).toFixed(2));
       existing.unitPrice = Number(unitPrice.toFixed(2));
+      existing.isGift = isGift;
       existing.discountAmount = Number(((existing.discountAmount || 0) + lineDiscount).toFixed(2));
       existing.productName = product.name;
     } else {
@@ -211,6 +215,7 @@ export function registerSalesControllerEvents(contract) {
         productName: product.name,
         quantity: Number(quantity.toFixed(2)),
         unitPrice: Number(unitPrice.toFixed(2)),
+        isGift,
         discountAmount: lineDiscount,
         inputQuantity: inputQuantity,
         inputUnit: draft.unitName || product.unit,
@@ -220,6 +225,7 @@ export function registerSalesControllerEvents(contract) {
     draft.productText = "";
     draft.quantity = "1";
     draft.unitPrice = "";
+    draft.isGift = false;
     draft.lineDiscount = "";
     draft.lastResult = null;
     renderers.renderQuickSalePanel();
@@ -373,7 +379,11 @@ export function registerSalesControllerEvents(contract) {
         const selectedOption = select.options[select.selectedIndex] || select.options[0];
         const unitPriceInput = dom.quickSalePanel.querySelector("#quickSaleUnitPriceInput");
         if (unitPriceInput && selectedOption) {
-          unitPriceInput.value = selectedOption.dataset.salePrice || product.sale_price || 0;
+          if (state.quickSaleDraft?.isGift) {
+            unitPriceInput.value = "0";
+          } else {
+            unitPriceInput.value = selectedOption.dataset.salePrice || product.sale_price || 0;
+          }
           if (state.quickSaleDraft) {
             state.quickSaleDraft.unitPrice = unitPriceInput.value;
             state.quickSaleDraft.conversionFactor = selectedOption.value;
@@ -531,7 +541,20 @@ export function registerSalesControllerEvents(contract) {
       return;
     }
     syncQuickSaleDraftFromInputs();
-    renderers.renderQuickSalePanel();
+    if (event.target.id === "quickSaleGiftInput") {
+      if (state.quickSaleDraft.isGift) {
+        state.quickSaleDraft.unitPrice = "0";
+      } else {
+        const product = resolveQuickSaleProduct();
+        const factor = Number(state.quickSaleDraft.conversionFactor || 1) || 1;
+        state.quickSaleDraft.unitPrice = product ? String(Math.round((product.sale_price || 0) * factor)) : "";
+      }
+      renderers.renderQuickSalePanel();
+      return;
+    }
+    if (event.target.matches('select, input[type="checkbox"], input[type="radio"]')) {
+      renderers.renderQuickSalePanel();
+    }
   });
 
   dom.salesNoteInput?.addEventListener("change", () => {
