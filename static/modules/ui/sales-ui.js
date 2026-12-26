@@ -550,13 +550,14 @@ export function createSalesUi(deps) {
         </label>
         <label data-price-warning-field="sale">
           <span>Giá bán</span>
-          <input id="quickSaleUnitPriceInput" type="number" min="0" step="1000" value="${escapeHtml(String(draft.unitPrice || ""))}" data-price-warning-input="sale" ${disableEditAttr}>
+          <input id="quickSaleUnitPriceInput" type="number" min="0" step="1000" value="${escapeHtml(draft.isGift ? "0" : String(draft.unitPrice || ""))}" data-price-warning-input="sale" ${draft.isGift ? "readonly" : ""} ${disableEditAttr}>
         </label>
         <label>
           <span>Giảm dòng</span>
           <input id="quickSaleLineDiscountInput" type="number" min="0" step="1000" placeholder="0" value="${escapeHtml(String(draft.lineDiscount || ""))}" ${disableEditAttr}>
         </label>
         <div class="quick-doc-line-actions">
+          <label class="toggle-inline"><input id="quickSaleGiftInput" type="checkbox" ${draft.isGift ? "checked" : ""} ${disableEditAttr}> <span>Biếu/tặng 0đ</span></label>
           <button type="button" class="primary-button" data-quick-sale-action="add-item" ${disableEditAttr}>+ Thêm hàng</button>
         </div>
       </div>
@@ -566,10 +567,11 @@ export function createSalesUi(deps) {
           const currentStock = Number(product?.current_stock || 0);
           const quantity = Number(item.inputQuantity ?? item.input_quantity ?? item.quantity ?? 0);
           const isOver = quantity > currentStock;
+          const isGiftItem = Boolean(item.isGift || Number(item.unitPrice || 0) === 0);
           return `
             <article class="quick-doc-item ${isOver ? "is-warning" : ""}">
               <div>
-                <strong>${escapeHtml(item.productName || product?.name || `SP #${item.productId}`)}</strong>
+                <strong>${escapeHtml(item.productName || product?.name || `SP #${item.productId}`)}</strong> ${isGiftItem ? '<span class="order-source-badge source-online">Biếu 0đ</span>' : ""}
                 <div class="cart-line-note">SL ${escapeHtml(formatQuantity(quantity))} • Giá ${escapeHtml(formatCurrency(item.unitPrice || 0))}${Number(item.discountAmount || item.discount_amount || 0) > 0 ? ` • Giảm: -${escapeHtml(formatCurrency(item.discountAmount || item.discount_amount || 0))}` : ""} • Tồn hiện tại ${escapeHtml(formatQuantity(currentStock))}</div>
               </div>
               <div class="quick-doc-item-actions">

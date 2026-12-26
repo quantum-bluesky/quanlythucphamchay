@@ -745,3 +745,8 @@ Chạy `npm run test:integration -- tests/integration/unit-quantity-roundtrip.sp
 - `tests/integration/payments-search-filters.spec.js`: kiểm tra lọc theo trạng thái (`Chưa thanh toán / Thanh toán một phần / Đã thanh toán / Tất cả`), phương thức thanh toán, khoảng ngày (`Từ ngày / Đến ngày`), từ khóa tìm kiếm và nút `Đặt lại`.
 - Chạy: `npx playwright test tests/integration/payments-search-filters.spec.js --reporter=line`
 
+### UI Xuất biếu/tặng 0đ (`IT-QUICK-08`)
+
+- `tests/integration/quick-sale-gift-zero.spec.js`: kiểm tra checkbox `Biếu/tặng 0đ` trong Xử lý nhanh xuất hàng tự đặt giá = `0`, gắn nhãn `Biếu 0đ` và lưu đơn `0đ` thành công.
+- Chạy: `npx playwright test tests/integration/quick-sale-gift-zero.spec.js --reporter=line`
+
