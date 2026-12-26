@@ -24,11 +24,37 @@ export function registerPaymentsControllerEvents(contract) {
     return {
       kind: String(formRoot.dataset.paymentKind || "").trim(),
       documentId: String(formRoot.dataset.documentId || "").trim(),
+      paidAmount: String(formRoot.querySelector('[data-payment-form-field="paidAmount"]')?.value || "").trim(),
       paidAt: String(formRoot.querySelector('[data-payment-form-field="paidAt"]')?.value || "").trim(),
       paymentMethod: String(formRoot.querySelector('[data-payment-form-field="paymentMethod"]')?.value || "").trim(),
       paymentNote: String(formRoot.querySelector('[data-payment-form-field="paymentNote"]')?.value || "").trim(),
     };
   }
+
+  dom.paymentDebtsToggleButton?.addEventListener("click", async () => {
+    const nextOpen = !Boolean(state.paymentManagement?.debtsOpen);
+    state.paymentManagement.debtsOpen = nextOpen;
+    if (nextOpen && typeof actions.loadPaymentDebtsReport === "function") {
+      try {
+        await actions.loadPaymentDebtsReport();
+      } catch (error) {
+        actions.showToast(error.message, true);
+      }
+    }
+    renderers.renderPaymentsScreen();
+  });
+
+  dom.paymentDebtsBody?.addEventListener("click", (event) => {
+    const target = event.target.closest("[data-debt-filter-name]");
+    if (!target) return;
+    const name = String(target.dataset.debtFilterName || "").trim();
+    if (!name) return;
+    state.paymentSearchTerm = name;
+    state.paymentManagement.filter = "unpaid";
+    state.pagination.paymentCustomers = 1;
+    state.pagination.paymentSuppliers = 1;
+    renderers.renderPaymentsScreen();
+  });
 
   dom.paymentTabBar?.addEventListener("click", (event) => {
     const button = event.target.closest("[data-payment-tab]");
@@ -131,29 +157,44 @@ export function registerPaymentsControllerEvents(contract) {
       actions.openOrderDocumentById(documentId);
       return;
     }
-    if (!["mark-paid", "save-payment"].includes(action)) {
+    if (!["mark-paid", "save-payment", "save-partial"].includes(action)) {
       return;
     }
     const values = getPaymentFormValues();
+    const isPartialAction = action === "save-partial";
+    const parsedPaidAmount = Number(values.paidAmount || 0);
+    if (isPartialAction && (!Number.isFinite(parsedPaidAmount) || parsedPaidAmount <= 0)) {
+      actions.showToast("Vui lòng nhập số tiền đã trả lớn hơn 0.", true);
+      return;
+    }
     try {
       if (values.kind === "purchase") {
         const data = await actions.updatePurchasePaymentDetails(values.documentId, {
+          paymentStatus: isPartialAction ? "partial" : "paid",
+          paidAmount: isPartialAction ? parsedPaidAmount : undefined,
           paidAt: values.paidAt,
           paymentMethod: values.paymentMethod,
           paymentNote: values.paymentNote,
         });
         setSelectedDocumentId("purchase", values.documentId);
+        if (state.paymentManagement?.debtsOpen && typeof actions.loadPaymentDebtsReport === "function") {
+          await actions.loadPaymentDebtsReport();
+        }
         renderers.renderAll();
         actions.showToast(data.message || "Đã cập nhật thanh toán phiếu nhập.");
         return;
       }
       const data = await actions.updateCartPaymentDetails(values.documentId, {
-        paymentStatus: "paid",
+        paymentStatus: isPartialAction ? "partial" : "paid",
+        paidAmount: isPartialAction ? parsedPaidAmount : undefined,
         paidAt: values.paidAt,
         paymentMethod: values.paymentMethod,
         paymentNote: values.paymentNote,
       });
       setSelectedDocumentId("cart", values.documentId);
+      if (state.paymentManagement?.debtsOpen && typeof actions.loadPaymentDebtsReport === "function") {
+        await actions.loadPaymentDebtsReport();
+      }
       renderers.renderAll();
       actions.showToast(data.message || "Đã cập nhật thanh toán đơn hàng.");
     } catch (error) {

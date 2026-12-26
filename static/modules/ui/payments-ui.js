@@ -252,6 +252,7 @@ export function createPaymentsUi(deps) {
       return;
     }
     const isPaid = document.paymentStatus === "paid";
+    const remainingAmount = Math.max(0, Number(document.totalAmount || 0) - Number(document.paidAmount || 0));
     const openLabel = document.kind === "purchase" ? "Mở phiếu nhập gốc" : "Mở phiếu xuất gốc";
     const saveLabel = isPaid ? "Lưu thông tin thanh toán" : "Đánh dấu đã thanh toán";
     dom.paymentDetailPanel.hidden = false;
@@ -261,16 +262,22 @@ export function createPaymentsUi(deps) {
           <p class="panel-kicker">${escapeHtml(document.kind === "purchase" ? "Phiếu nhập" : "Phiếu xuất")}</p>
           <h3>${escapeHtml(document.code || document.id)}</h3>
         </div>
-        <span class="status-pill ${isPaid ? "completed" : "cancelled"}">${isPaid ? "Đã thanh toán" : "Chưa thanh toán"}</span>
+        <span class="status-pill ${isPaid ? "completed" : "cancelled"}">${isPaid ? "Đã thanh toán" : document.isPartial ? "Trả một phần" : "Chưa thanh toán"}</span>
       </div>
       <div class="document-detail-meta">
         <div class="document-detail-row"><span>${escapeHtml(document.kind === "purchase" ? "Nhà cung cấp" : "Khách hàng")}</span><strong>${escapeHtml(document.counterpartName)}</strong></div>
         <div class="document-detail-row"><span>Ngày tạo</span><strong>${escapeHtml(formatDate(document.createdAt) || "Chưa có")}</strong></div>
         <div class="document-detail-row"><span>Tổng tiền</span><strong>${escapeHtml(formatCurrency(document.totalAmount || 0))}</strong></div>
+        <div class="document-detail-row"><span>Đã trả</span><strong>${escapeHtml(formatCurrency(document.paidAmount || 0))}</strong></div>
+        <div class="document-detail-row"><span>Còn lại</span><strong>${escapeHtml(formatCurrency(isPaid ? 0 : remainingAmount))}</strong></div>
         <div class="document-detail-row"><span>Ngày thanh toán</span><strong>${escapeHtml(formatDate(document.paidAt) || "Chưa thanh toán")}</strong></div>
         <div class="document-detail-row"><span>Phương thức</span><strong>${escapeHtml(getPaymentMethodLabel(document.paymentMethod))}</strong></div>
       </div>
       <div class="payments-form-grid" data-payment-form-root data-payment-kind="${escapeHtml(document.kind)}" data-document-id="${escapeHtml(document.id)}">
+        <label>
+          <span>Số tiền đã trả</span>
+          <input type="number" min="0" step="1000" value="${escapeHtml(String(document.paidAmount || 0))}" placeholder="Nhập số tiền trả" data-payment-form-field="paidAmount" ${isPaid ? "disabled" : ""}>
+        </label>
         <label>
           <span>Ngày thanh toán</span>
           <input type="date" value="${escapeHtml(toDateInputValue(document.paidAt))}" data-payment-form-field="paidAt">
@@ -291,12 +298,13 @@ export function createPaymentsUi(deps) {
       </div>
       <div class="cart-toolbar payments-detail-actions">
         <button type="button" class="ghost-button compact-button" data-payment-action="open-document" data-payment-kind="${escapeHtml(document.kind)}" data-document-id="${escapeHtml(document.id)}">${escapeHtml(openLabel)}</button>
+        ${!isPaid ? `<button type="button" class="secondary-button compact-button" data-payment-action="save-partial" data-payment-kind="${escapeHtml(document.kind)}" data-document-id="${escapeHtml(document.id)}">Lưu trả một phần</button>` : ""}
         <button type="button" class="primary-button compact-button" data-payment-action="${isPaid ? "save-payment" : "mark-paid"}" data-payment-kind="${escapeHtml(document.kind)}" data-document-id="${escapeHtml(document.id)}">${escapeHtml(saveLabel)}</button>
       </div>
       <div class="cart-line-note">${escapeHtml(
         isPaid
           ? "Phiếu đã được đánh dấu thanh toán. Bạn vẫn có thể chỉnh lại ngày, phương thức hoặc ghi chú nếu đã nhập thiếu."
-          : "Phiếu này vẫn đang ở trạng thái chưa thanh toán. Điền thêm thông tin nếu cần rồi đánh dấu đã thanh toán."
+          : "Có thể nhập số tiền trả trước rồi bấm Lưu trả một phần, hoặc bấm Đánh dấu đã thanh toán khi thu/trả đủ."
       )}</div>
     `;
   }
@@ -344,6 +352,56 @@ export function createPaymentsUi(deps) {
       .join("") + renderPagination(pageKey, pageData);
   }
 
+  function renderPaymentDebtsPanel(activeTab = getActiveTab()) {
+    if (!dom.paymentDebtsBody || !dom.paymentDebtsToggleButton || !dom.paymentDebtsSummaryText) {
+      return;
+    }
+    const isOpen = Boolean(state.paymentManagement?.debtsOpen);
+    dom.paymentDebtsToggleButton.textContent = isOpen ? "Ẩn công nợ" : "Xem công nợ";
+    dom.paymentDebtsBody.hidden = !isOpen;
+    const debts = state.paymentManagement?.debtsData || null;
+    if (!isOpen) {
+      dom.paymentDebtsSummaryText.textContent = "Bấm để xem tổng hợp phải thu / phải trả theo khách hàng & NCC.";
+      dom.paymentDebtsBody.innerHTML = "";
+      return;
+    }
+    if (!debts) {
+      dom.paymentDebtsSummaryText.textContent = "Đang tải dữ liệu công nợ...";
+      dom.paymentDebtsBody.innerHTML = "";
+      return;
+    }
+    const totalReceivable = Number(debts.total_receivable || 0);
+    const totalPayable = Number(debts.total_payable || 0);
+    dom.paymentDebtsSummaryText.textContent = `Phải thu: ${formatCurrency(totalReceivable)} • Phải trả: ${formatCurrency(totalPayable)}`;
+    const rows = activeTab === "suppliers"
+      ? (debts.supplier_debts || [])
+      : (debts.customer_debts || []);
+    if (!rows.length) {
+      dom.paymentDebtsBody.innerHTML = '<div class="empty-state">Không có công nợ nào đang mở.</div>';
+      return;
+    }
+    dom.paymentDebtsBody.innerHTML = `
+      <div class="report-list">
+        ${rows.map((entry) => {
+          const name = String(entry.customer_name || entry.supplier_name || "Chưa rõ");
+          const count = Number(entry.order_count || entry.purchase_count || 0);
+          return `
+            <article class="report-card">
+              <div class="report-card-head">
+                <button type="button" class="link-button" data-debt-filter-name="${escapeHtml(name)}">${escapeHtml(name)}</button>
+                <strong>Còn nợ ${escapeHtml(formatCurrency(entry.remaining_amount || 0))}</strong>
+              </div>
+              <div class="report-card-row">
+                <span>${escapeHtml(String(count))} phiếu • Tổng ${escapeHtml(formatCurrency(entry.total_amount || 0))}</span>
+                <span>Đã trả ${escapeHtml(formatCurrency(entry.paid_amount || 0))}</span>
+              </div>
+            </article>
+          `;
+        }).join("")}
+      </div>
+    `;
+  }
+
   function renderPaymentsScreen() {
     const activeTab = getActiveTab();
     if (dom.paymentsSearchInput) {
@@ -370,6 +428,7 @@ export function createPaymentsUi(deps) {
     dom.paymentsSection?.classList.toggle("is-suppliers-tab", activeTab === "suppliers");
     dom.paymentsSection?.classList.toggle("is-customers-tab", activeTab === "customers");
 
+    renderPaymentDebtsPanel(activeTab);
     const visibleDocuments = getVisiblePaymentDocuments(activeTab);
     const selectedDocument = getSelectedDocument(visibleDocuments, activeTab);
     renderSummaryCards(visibleDocuments, activeTab);

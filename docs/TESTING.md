@@ -755,3 +755,8 @@ Chạy `npm run test:integration -- tests/integration/unit-quantity-roundtrip.sp
 - `tests/integration/order-zalo-bill.spec.js`: kiểm tra nút `Bill Zalo` trên thẻ đơn hàng và panel Detail gọi `GET /api/orders/<id>/zalo-bill` và copy mẫu bill thành công.
 - Chạy: `npx playwright test tests/integration/order-zalo-bill.spec.js --reporter=line`
 
+### UI Thanh toán từng phần & Tổng hợp công nợ (`IT-PAY-03`)
+
+- `tests/integration/payments-partial-debts.spec.js`: kiểm tra nhập số tiền trả từng phần (`Lưu trả một phần`), hiển thị số tiền đã trả/còn lại và mở bảng `Tổng hợp công nợ` (`/api/reports/debts`).
+- Chạy: `npx playwright test tests/integration/payments-partial-debts.spec.js --reporter=line`
+

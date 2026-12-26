@@ -946,6 +946,17 @@
           </label>
         </div>
 
+        <section id="paymentDebtsSection" class="sales-card payment-debts-section">
+          <div class="subheading" style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+            <div>
+              <strong>Tổng hợp công nợ</strong>
+              <span class="panel-note" id="paymentDebtsSummaryText">Bấm để xem tổng hợp phải thu / phải trả theo khách hàng &amp; NCC.</span>
+            </div>
+            <button type="button" id="paymentDebtsToggleButton" class="ghost-button compact-button">Xem công nợ</button>
+          </div>
+          <div id="paymentDebtsBody" hidden></div>
+        </section>
+
         <div id="paymentSummaryCards" class="hero-stats report-summary-grid"></div>
 
         <div class="master-detail-layout payments-master-detail">
