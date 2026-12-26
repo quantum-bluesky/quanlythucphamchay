@@ -104,6 +104,8 @@ jobs:
             python scripts/ops_20261222_batch.py --inspect
           elif [ "$OP" = "ops-20261222-fix-prod" ]; then
             python scripts/ops_20261222_batch.py --fix-prod
+          elif [ "$OP" = "ops-20261222-fix-stock-nga" ]; then
+            python scripts/ops_20261222_batch.py --fix-stock-and-nga
           else
             ALLOW_CREATE_FLAG=""
             if [ "${{ github.event.inputs.allow_create_supplier }}" = "true" ]; then

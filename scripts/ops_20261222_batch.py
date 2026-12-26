@@ -35,12 +35,9 @@ def find_customer_id(customers: list[dict], keywords: list[str]) -> str:
 
 
 def get_product_stock(client: RemoteStoreClient, product_id: int) -> float:
-    history = client.get_product_history(product_id)
-    txs = history.get("transactions") or []
-    if txs:
-        return float(txs[-1].get("stock_after", 0) or 0)
-    # Fallback: tính tổng từ state nếu chưa có transaction
-    return 0.0
+    res = client._request("GET", f"api/product-movements?product_id={product_id}")
+    summary = res.get("summary") or {}
+    return float(summary.get("current_stock") or 0)
 
 
 def inspect_20261222(client: RemoteStoreClient) -> int:
@@ -168,6 +165,53 @@ def fix_20261222_prod(client: RemoteStoreClient) -> int:
     return inspect_20261222(client)
 
 
+def fix_stock_and_nga(client: RemoteStoreClient) -> int:
+    # 1. Cập nhật địa chỉ Cô Nga -> ngõ 44 Bùi Ngọc Dương
+    state = client._request("GET", "api/state")
+    nga_customers = [
+        cu for cu in (state.get("customers") or [])
+        if str(cu.get("name") or "").strip().lower() == "cô nga"
+    ]
+    if nga_customers:
+        nga = copy.deepcopy(nga_customers[0])
+        nga["address"] = "ngõ 44 Bùi Ngọc Dương"
+        imp_res = client._request("POST", "api/admin/import/customers", payload={
+            "format": "json",
+            "records": [nga],
+        })
+        print(f"[+] Cập nhật địa chỉ Cô Nga ({nga.get('id')}): {imp_res.get('message')}")
+    else:
+        print("[!] Không tìm thấy khách hàng 'Cô Nga' trong danh sách customers.")
+
+    # 2. Điều chỉnh tồn kho Bánh khúc (118) và Bánh bao (117) về 0
+    for pid, label, reason in [
+        (118, "Bánh khúc", "Nhà dùng hết bánh khúc (ngày 22/12)"),
+        (117, "Bánh bao chay (nhân ruốc nấm)", "Nhà dùng hết bánh bao (thắp hương, ngày 22/12)"),
+    ]:
+        cur = get_product_stock(client, pid)
+        print(f"[*] Tồn hiện tại {label} (ID {pid}): {cur}")
+        if cur > 0:
+            adj = client._request("POST", "api/adjustments/inventory", payload={
+                "reason": reason,
+                "items": [{"product_id": pid, "quantity_delta": -cur}],
+            })
+            print(f"  [+] Điều chỉnh -{cur} {label} (ID {pid}): {adj.get('message')}")
+        elif cur < 0:
+            print(f"  [!] Cảnh báo: tồn kho {label} (ID {pid}) đang âm ({cur}).")
+
+    print("\n=== TỒN KHO HIỆN TẠI SAU ĐIỀU CHỈNH ===")
+    for pid, label in [
+        (117, "Bánh bao chay (nhân ruốc nấm)"),
+        (118, "Bánh khúc"),
+        (119, "Bánh chưng"),
+        (120, "Bánh giò"),
+        (130, "Bánh khúc lứt"),
+        (37, "Chả quế"),
+    ]:
+        print(f"  - ID {pid} ({label}): {get_product_stock(client, pid)}")
+    return 0
+
+
 def main() -> int:
     client = RemoteStoreClient()
     client.login()
@@ -177,6 +221,8 @@ def main() -> int:
         return inspect_20261222(client)
     if "--fix-prod" in sys.argv:
         return fix_20261222_prod(client)
+    if "--fix-stock-and-nga" in sys.argv:
+        return fix_stock_and_nga(client)
 
     state = client._request("GET", "api/state")
     purchases = state.get("purchases") or []
