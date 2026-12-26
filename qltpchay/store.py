@@ -12875,16 +12875,31 @@ class InventoryStore:
             shelf_life_days = record.get("shelf_life_days")
             storage_life_days = record.get("storage_life_days")
 
-            raw_images = str(record.get("images") or "").strip()
-            if raw_images:
-                try:
-                    images = json.loads(raw_images)
-                    if not isinstance(images, list):
-                        images = [raw_images]
-                except json.JSONDecodeError:
-                    images = [raw_images]
+            raw_images_val = record.get("images")
+            if isinstance(raw_images_val, list):
+                images = [str(item).strip() for item in raw_images_val if str(item).strip()]
             else:
-                images = []
+                raw_images = str(raw_images_val or "").strip()
+                if raw_images:
+                    try:
+                        images = json.loads(raw_images)
+                        if not isinstance(images, list):
+                            images = [raw_images]
+                    except json.JSONDecodeError:
+                        if raw_images.startswith("[") and raw_images.endswith("]"):
+                            import ast
+                            try:
+                                parsed_ast = ast.literal_eval(raw_images)
+                                if isinstance(parsed_ast, list):
+                                    images = [str(item).strip() for item in parsed_ast if str(item).strip()]
+                                else:
+                                    images = [raw_images]
+                            except (ValueError, SyntaxError):
+                                images = [raw_images]
+                        else:
+                            images = [raw_images]
+                else:
+                    images = []
 
             details = str(record.get("details") or "").strip()
             recipe = str(record.get("recipe") or "").strip()
