@@ -1226,6 +1226,48 @@ def main():
             for it in updated.get("items") or []:
                 print(f"    - {it.get('productName')}: {it.get('inputQuantity')} {it.get('inputUnit')} x {it.get('unitCost'):,.0f} đ (base qty={it.get('quantity')})")
 
+        elif args.action == "deploy-staging":
+            deploy_base = os.environ.get("API_DEPLOY_URL", "").strip().rstrip("/")
+            deploy_token = os.environ.get("DEPLOY_API_TOKEN", "").strip()
+            if not deploy_base or not deploy_token:
+                raise RuntimeError("Thiếu biến môi trường API_DEPLOY_URL hoặc DEPLOY_API_TOKEN.")
+            if not deploy_base.startswith(("http://", "https://")):
+                deploy_base = "https://" + deploy_base
+            site_id = args.site_id.strip()
+            ctx = ssl.create_default_context()
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+
+            status_url = f"{deploy_base}/deploy_action.php?action=status&site_id={urllib.parse.quote(site_id)}"
+            req = urllib.request.Request(status_url, headers={"Authorization": f"Bearer {deploy_token}"})
+            with urllib.request.urlopen(req, context=ctx, timeout=20) as resp:
+                status_data = json.loads(resp.read().decode("utf-8", errors="replace"))
+            actual_site_id = status_data.get("site_id")
+            if actual_site_id != site_id:
+                raise RuntimeError(f"Server deploy trả về site_id={actual_site_id!r} (khác {site_id!r}); kiểm tra lại sites.json!")
+            print(f"[+] Site '{site_id}': {status_data.get('site', {}).get('name')} | status={status_data.get('server_status')} | commit={status_data.get('git_commit')}")
+
+            if args.mode == "stream":
+                stream_url = f"{deploy_base}/deploy_action.php?action=stream&site_id={urllib.parse.quote(site_id)}"
+                req2 = urllib.request.Request(stream_url, headers={"Authorization": f"Bearer {deploy_token}"})
+                with urllib.request.urlopen(req2, context=ctx, timeout=180) as resp2:
+                    for raw_line in resp2:
+                        line = raw_line.decode("utf-8", errors="replace").rstrip("\r\n")
+                        if not line.startswith("data: "):
+                            continue
+                        try:
+                            evt = json.loads(line[6:])
+                        except json.JSONDecodeError:
+                            print(line)
+                            continue
+                        etype = evt.get("type")
+                        if etype == "log":
+                            print(evt.get("text", ""))
+                        elif etype == "done":
+                            print(f"[+] {evt.get('message', 'Deploy xong.')} (duration={evt.get('duration')}, success={evt.get('success')})")
+                            if not evt.get("success"):
+                                sys.exit(1)
+
     except Exception as exc:
         print(f"\n[!] LỖI THỰC THI: {exc}", file=sys.stderr)
         sys.exit(1)
