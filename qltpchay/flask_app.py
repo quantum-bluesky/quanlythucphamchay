@@ -2025,6 +2025,7 @@ def create_app(
                 payload.get("purchase_id", ""),
                 discount_amount=payload.get("discount_amount"),
                 paid_at=payload.get("paid_at"),
+                paid_amount=payload.get("paid_amount"),
                 payment_method=payload.get("payment_method", ""),
                 payment_note=payload.get("payment_note", ""),
                 actor_username=str((session or {}).get("username") or ""),
@@ -2081,6 +2082,7 @@ def create_app(
                 payload.get("cart_id", ""),
                 payment_status=payload.get("payment_status", "paid"),
                 paid_at=payload.get("paid_at"),
+                paid_amount=payload.get("paid_amount"),
                 payment_method=payload.get("payment_method", ""),
                 payment_note=payload.get("payment_note", ""),
                 actor_username=str((session or {}).get("username") or ""),
@@ -2094,6 +2096,38 @@ def create_app(
             "carts": result["carts"],
             "summary": store.get_summary(),
         })
+
+    @app.put("/api/customers/<customer_id>")
+    @app.put(f"{admin_path}/api/customers/<customer_id>")
+    def update_customer_profile(customer_id: str):
+        auth_error = require_authenticated_session()
+        if auth_error is not None:
+            return auth_error
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Dữ liệu JSON không hợp lệ."}), 400
+        store = current_app.extensions["qltpchay.store"]
+        try:
+            result = store.update_customer(
+                customer_id,
+                name=payload.get("name"),
+                phone=payload.get("phone"),
+                address=payload.get("address"),
+                zalo_url=payload.get("zalo_url") if "zalo_url" in payload else payload.get("zaloUrl"),
+                actor=current_actor_name(),
+            )
+        except ValueError as error:
+            return jsonify({"error": str(error)}), 400
+        return jsonify(result)
+
+    @app.get("/api/reports/debts")
+    @app.get(f"{admin_path}/api/reports/debts")
+    def get_debt_summary_report():
+        auth_error = require_authenticated_session()
+        if auth_error is not None:
+            return auth_error
+        store = current_app.extensions["qltpchay.store"]
+        return jsonify(store.get_debt_summary())
 
     @app.post("/api/purchases/received-item-expiry")
     @app.post(f"{admin_path}/api/purchases/received-item-expiry")
