@@ -8980,6 +8980,104 @@ class InventoryStore:
             "bill_text": "\n".join(lines),
         }
 
+    def get_expiring_batches(self, *, within_days: int = 7) -> dict:
+        days = max(0, int(within_days))
+        today = datetime.now().date()
+        expired: list[dict] = []
+        expiring_soon: list[dict] = []
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT b.id, b.product_id, p.name AS product_name, p.unit, b.batch_code, b.expiry_date, b.remaining_quantity
+                FROM inventory_batches b
+                JOIN products p ON p.id = b.product_id
+                WHERE b.remaining_quantity > 0
+                  AND COALESCE(TRIM(b.expiry_date), '') != ''
+                  AND p.deleted_at IS NULL
+                ORDER BY b.expiry_date ASC, b.id ASC
+                """
+            ).fetchall()
+        for row in rows:
+            exp_str = str(row["expiry_date"] or "").strip()[:10]
+            try:
+                exp_date = datetime.strptime(exp_str, "%Y-%m-%d").date()
+            except ValueError:
+                continue
+            diff = (exp_date - today).days
+            entry = {
+                "batch_id": int(row["id"]),
+                "product_id": int(row["product_id"]),
+                "product_name": row["product_name"],
+                "unit": row["unit"],
+                "batch_code": row["batch_code"] or "",
+                "expiry_date": exp_str,
+                "remaining_quantity": round(float(row["remaining_quantity"] or 0), 2),
+                "days_until_expiry": diff,
+            }
+            if diff <= 0:
+                expired.append(entry)
+            elif diff <= days:
+                expiring_soon.append(entry)
+        return {
+            "within_days": days,
+            "expired": expired,
+            "expiring_soon": expiring_soon,
+            "total_alerts": len(expired) + len(expiring_soon),
+        }
+
+    def create_batch_stocktake_receipt(
+        self,
+        *,
+        items: list[dict],
+        reason: str = "Kiểm kê kho theo đợt",
+        actor: str = "",
+        document_date: str = "",
+        note: str = "",
+    ) -> dict:
+        if not isinstance(items, list) or not items:
+            raise ValueError("Danh sách kiểm kê đang trống.")
+        delta_items: list[dict] = []
+        with self._connect() as connection:
+            for raw_item in items:
+                product_id = int(raw_item.get("product_id") or raw_item.get("productId") or 0)
+                if product_id <= 0:
+                    raise ValueError("Thiếu mã sản phẩm kiểm kê.")
+                actual_raw = raw_item.get("actual_quantity")
+                if actual_raw is None:
+                    actual_raw = raw_item.get("actualQuantity")
+                if actual_raw is None:
+                    raise ValueError("Thiếu số lượng tồn thực tế.")
+                actual_qty = parse_non_negative_decimal(actual_raw, "Tồn thực tế")
+                current_stock = self._get_stock_for_product(connection, product_id)
+                delta = round(float(actual_qty) - float(current_stock), 4)
+                if abs(delta) < 1e-6:
+                    continue
+                delta_items.append({
+                    "product_id": product_id,
+                    "quantity_delta": delta,
+                    "batch_code": raw_item.get("batch_code") or raw_item.get("batchCode") or "",
+                    "expiry_date": raw_item.get("expiry_date") or raw_item.get("expiryDate") or "",
+                })
+        if not delta_items:
+            return {
+                "skipped_all": True,
+                "message": "Tồn kho thực tế đã khớp toàn bộ với hệ thống.",
+                "receipt": None,
+            }
+        receipt = self.create_inventory_adjustment_receipt(
+            items=delta_items,
+            reason=str(reason or "Kiểm kê kho theo đợt").strip(),
+            actor=actor,
+            note=note,
+            document_date=document_date,
+            adjustment_type="inventory_adjustment",
+        )
+        return {
+            "skipped_all": False,
+            "message": "Đã tạo phiếu kiểm kê cân bằng kho.",
+            "receipt": receipt,
+        }
+
     def mark_purchase_paid(
         self,
         purchase_id: str,
@@ -13380,6 +13478,9 @@ class InventoryStore:
                 )
                 summary["updated"] += 1
                 updated_prod = self.get_product_by_id(existing["id"], allow_deleted=True)
+                if "unit_conversions" in record:
+                    self._sync_imported_product_unit_conversions(existing["id"], record.get("unit_conversions"))
+                    updated_prod = self.get_product_by_id(existing["id"], allow_deleted=True)
                 by_name[normalize_key(name)] = updated_prod
                 if updated_prod.get("global_id"):
                     by_global_id[updated_prod["global_id"]] = updated_prod
@@ -13401,6 +13502,9 @@ class InventoryStore:
                     actor=actor,
                     global_id=global_id,
                 )
+                if "unit_conversions" in record:
+                    self._sync_imported_product_unit_conversions(created["id"], record.get("unit_conversions"))
+                    created = self.get_product_by_id(created["id"], allow_deleted=True)
                 if wants_deleted:
                     self.delete_product(created["id"], actor=actor)
                     summary["deleted"] += 1
@@ -13410,6 +13514,48 @@ class InventoryStore:
                     by_global_id[created["global_id"]] = created
 
         return summary
+
+    def _sync_imported_product_unit_conversions(self, product_id: int, raw_conversions) -> None:
+        if isinstance(raw_conversions, str):
+            raw_text = raw_conversions.strip()
+            if not raw_text:
+                conversions = []
+            else:
+                try:
+                    conversions = json.loads(raw_text)
+                except json.JSONDecodeError:
+                    conversions = []
+        elif isinstance(raw_conversions, list):
+            conversions = raw_conversions
+        else:
+            return
+        if not isinstance(conversions, list):
+            return
+        now = utc_now_iso()
+        with self._connect() as connection:
+            connection.execute("DELETE FROM product_unit_conversion WHERE product_id = ?", (int(product_id),))
+            for entry in conversions:
+                if not isinstance(entry, dict):
+                    continue
+                from_unit = str(entry.get("from_unit") or entry.get("unit") or entry.get("input_unit") or "").strip()
+                factor = float(entry.get("conversion_factor") or 0)
+                if not from_unit or factor <= 0:
+                    continue
+                connection.execute(
+                    """
+                    INSERT INTO product_unit_conversion(product_id, from_unit, conversion_factor, price, sale_price, is_active, created_at, updated_at)
+                    VALUES(?, ?, ?, ?, ?, 1, ?, ?)
+                    """,
+                    (
+                        int(product_id),
+                        from_unit,
+                        factor,
+                        float(entry.get("price") or 0),
+                        float(entry.get("sale_price") or 0),
+                        now,
+                        now,
+                    ),
+                )
 
     def _import_sync_master(self, state_key: str, records: list[dict], *, actor: str = "") -> dict:
         existing = self._get_sync_collection(state_key)

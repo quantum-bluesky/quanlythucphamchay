@@ -2205,6 +2205,41 @@ def create_app(
         except ValueError as error:
             return jsonify({"error": str(error)}), 404
 
+    @app.get("/api/inventory/expiring-batches")
+    @app.get(f"{admin_path}/api/inventory/expiring-batches")
+    def get_expiring_batches_route():
+        auth_error = require_authenticated_session()
+        if auth_error is not None:
+            return auth_error
+        store = current_app.extensions["qltpchay.store"]
+        try:
+            within_days = int(request.args.get("within_days", 7))
+        except ValueError:
+            return jsonify({"error": "Tham số within_days không hợp lệ."}), 400
+        return jsonify(store.get_expiring_batches(within_days=within_days))
+
+    @app.post("/api/inventory/stocktake")
+    @app.post(f"{admin_path}/api/inventory/stocktake")
+    def create_batch_stocktake_route():
+        auth_error = require_inventory_adjust_session()
+        if auth_error is not None:
+            return auth_error
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Dữ liệu JSON không hợp lệ."}), 400
+        store = current_app.extensions["qltpchay.store"]
+        try:
+            result = store.create_batch_stocktake_receipt(
+                items=payload.get("items", []),
+                reason=payload.get("reason", "Kiểm kê kho theo đợt"),
+                actor=current_actor_name(),
+                document_date=payload.get("document_date", ""),
+                note=payload.get("note", ""),
+            )
+        except ValueError as error:
+            return jsonify({"error": str(error)}), 400
+        return jsonify({**result, "summary": store.get_summary()}), 201
+
     @app.post("/api/purchases/received-item-expiry")
     @app.post(f"{admin_path}/api/purchases/received-item-expiry")
     def update_received_purchase_item_expiry():
