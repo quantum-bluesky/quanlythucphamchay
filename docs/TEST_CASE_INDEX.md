@@ -246,6 +246,7 @@ Mục tiêu:
 | 187 | `IT-ORD-10` | `tests/integration/order-source-badge.spec.js` | `npx playwright test tests/integration/order-source-badge.spec.js --reporter=line` |
 | 188 | `IT-PAY-02` | `tests/integration/payments-search-filters.spec.js` | `npx playwright test tests/integration/payments-search-filters.spec.js --reporter=line` |
 | 189 | `IT-QUICK-08` | `tests/integration/quick-sale-gift-zero.spec.js` | `npx playwright test tests/integration/quick-sale-gift-zero.spec.js --reporter=line` |
+| 190 | `IT-ORD-11` | `tests/integration/order-zalo-bill.spec.js` | `npx playwright test tests/integration/order-zalo-bill.spec.js --reporter=line` |
 
 ## 3. Test factory Flask
 
