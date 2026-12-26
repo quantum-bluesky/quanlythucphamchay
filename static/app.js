@@ -29,6 +29,8 @@ import {
   inventoryReceiptBatchCodeInput,
   inventoryReceiptExpiryDateInput,
   inventoryReceiptAddButton,
+  inventoryReceiptTypeSelect,
+  inventoryReceiptDateInput,
   inventoryReceiptReasonInput,
   inventoryReceiptNoteInput,
   inventoryReceiptItems,
@@ -5650,6 +5652,8 @@ function renderProductMovementScreen() {
 function resetInventoryReceiptDraft({ keepCollapsed = false } = {}) {
   state.inventoryReceiptDraft = {
     collapsed: keepCollapsed ? state.inventoryReceiptDraft?.collapsed ?? true : true,
+    adjustmentType: "inventory_adjustment",
+    documentDate: "",
     productText: "",
     quantityDelta: "",
     batchCode: "",
@@ -5713,6 +5717,8 @@ function renderInventoryReceiptSection() {
   if (inventoryReceiptDeltaInput) inventoryReceiptDeltaInput.value = draft.quantityDelta || "";
   if (inventoryReceiptBatchCodeInput) inventoryReceiptBatchCodeInput.value = draft.batchCode || "";
   if (inventoryReceiptExpiryDateInput) inventoryReceiptExpiryDateInput.value = draft.expiryDate || "";
+  if (inventoryReceiptTypeSelect) inventoryReceiptTypeSelect.value = draft.adjustmentType || "inventory_adjustment";
+  if (inventoryReceiptDateInput) inventoryReceiptDateInput.value = draft.documentDate || "";
   if (inventoryReceiptReasonInput) inventoryReceiptReasonInput.value = draft.reason || "";
   if (inventoryReceiptNoteInput) inventoryReceiptNoteInput.value = draft.note || "";
   if (!inventoryReceiptItems) {
@@ -6789,6 +6795,8 @@ async function submitInventoryReceiptDraft() {
   const data = await apiRequest("/api/adjustments/inventory", {
     method: "POST",
     body: JSON.stringify({
+      adjustment_type: draft.adjustmentType || "inventory_adjustment",
+      document_date: String(draft.documentDate || "").trim(),
       reason: draft.reason.trim(),
       note: String(draft.note || "").trim(),
       items: draft.items.map((item) => ({
@@ -7378,6 +7386,8 @@ registerInventoryControllerEvents({
     inventoryReceiptBatchCodeInput,
     inventoryReceiptExpiryDateInput,
     inventoryReceiptAddButton,
+    inventoryReceiptTypeSelect,
+    inventoryReceiptDateInput,
     inventoryReceiptReasonInput,
     inventoryReceiptNoteInput,
     inventoryReceiptItems,

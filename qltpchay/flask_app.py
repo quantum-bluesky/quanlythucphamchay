@@ -1810,6 +1810,9 @@ def create_app(
             touch=False,
         )
         try:
+            wants_zero = bool(payload.get("allow_zero_price") or payload.get("is_gift"))
+            if wants_zero and not session and current_app.config["SYSTEM_CONFIG"].get("EnableLogin"):
+                raise ValueError("Cần đăng nhập để xuất đơn giá 0đ (biếu/tặng).")
             result = store.create_quick_sale(
                 target_cart_id=payload.get("target_cart_id", ""),
                 customer_id=payload.get("customer_id", ""),
@@ -1823,6 +1826,7 @@ def create_app(
                 payment_method=payload.get("payment_method", ""),
                 payment_note=payload.get("payment_note", ""),
                 actor_username=str((session or {}).get("username") or ""),
+                allow_zero_price=wants_zero,
             )
         except ValueError as error:
             return jsonify({"error": str(error)}), 400
@@ -2177,6 +2181,8 @@ def create_app(
                 reason=payload.get("reason", ""),
                 note=payload.get("note", ""),
                 actor=str((session or {}).get("username") or ""),
+                document_date=payload.get("document_date", ""),
+                adjustment_type=payload.get("adjustment_type", "inventory_adjustment"),
             )
         except ValueError as error:
             return jsonify({"error": str(error)}), 400

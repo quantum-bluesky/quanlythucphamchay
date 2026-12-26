@@ -264,10 +264,12 @@ export function registerSalesControllerEvents(contract) {
         document_date: draft.documentDate,
         note: draft.note,
         discount_amount: Number(draft.discountAmount || 0),
+        allow_zero_price: hasZeroPrice,
         items: draft.items.map((item) => ({
           product_id: item.productId,
           quantity: item.quantity,
           unit_price: item.unitPrice,
+          is_gift: Number(item.unitPrice || 0) <= 0,
           discount_amount: Number(item.discountAmount || item.discount_amount || 0),
           input_quantity: item.inputQuantity,
           input_unit: item.inputUnit,

@@ -217,6 +217,18 @@
             </div>
           </form>
           <label class="price-field">
+            <span>Loại phiếu</span>
+            <select id="inventoryReceiptTypeSelect">
+              <option value="inventory_adjustment">Kiểm kê / Điều chỉnh tồn</option>
+              <option value="internal_use">Nhà dùng / Xuất nội bộ</option>
+              <option value="spoilage">Hao hụt / Hỏng</option>
+            </select>
+          </label>
+          <label class="price-field">
+            <span>Ngày chứng từ</span>
+            <input id="inventoryReceiptDateInput" type="date">
+          </label>
+          <label class="price-field">
             <span>Lý do điều chỉnh</span>
             <input id="inventoryReceiptReasonInput" type="text" maxlength="160" placeholder="Bắt buộc">
           </label>
