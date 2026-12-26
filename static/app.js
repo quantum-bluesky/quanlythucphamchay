@@ -88,6 +88,7 @@ import {
   showCancelledOrders,
   showPaidOrders,
   orderSearchInput,
+  orderSourceFilter,
   orderDetailPanel,
   cartQueueList,
   customerForm,
@@ -1973,6 +1974,7 @@ function getDeletedSuppliers() {
 
 function getVisibleOrders() {
   const customerFilterId = String(state.orderFilterCustomerId || "");
+  const sourceFilter = String(state.orderSourceFilter || "all").trim().toLowerCase();
   return state.carts.filter((cart) => {
     if (getPendingDocumentCancelRequest("order", cart.id)) return true;
     if (["draft", "committed"].includes(cart.status)) return true;
@@ -1981,6 +1983,9 @@ function getVisibleOrders() {
     return state.showArchivedCarts;
   }).filter((cart) => {
     if (customerFilterId && String(cart.customerId || "") !== customerFilterId) return false;
+    const createdMode = String(cart.createdMode || cart.created_mode || "normal").trim().toLowerCase();
+    if (sourceFilter === "online" && createdMode !== "online") return false;
+    if (sourceFilter === "system" && createdMode === "online") return false;
     if (!state.orderSearchTerm) return true;
     const haystack = normalizeText(`${cart.customerName} ${cart.orderCode} ${cart.items.map((item) => item.productName).join(" ")}`);
     return haystack.includes(normalizeText(state.orderSearchTerm));
@@ -6161,6 +6166,9 @@ function renderAll() {
   showArchivedCarts.checked = state.showArchivedCarts;
   showCancelledOrders.checked = state.showCancelledOrders || false;
   showPaidOrders.checked = state.showPaidOrders;
+  if (orderSourceFilter) {
+    orderSourceFilter.value = state.orderSourceFilter || "all";
+  }
   showCancelledPurchases.checked = state.showCancelledPurchases || false;
   showPaidPurchases.checked = state.showPaidPurchases || false;
   const activeCart = getActiveCart();
@@ -7457,6 +7465,7 @@ registerSalesControllerEvents({
     quickSalePanel,
     salesSearchInput,
     orderSearchInput,
+    orderSourceFilter,
     showArchivedCarts,
     showCancelledOrders,
     showPaidOrders,

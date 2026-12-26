@@ -61,10 +61,38 @@ export function createSalesUi(deps) {
     return canPrintCartDocument(cart) && cart.paymentStatus !== "paid";
   }
 
+  function getCartSourceMeta(cart) {
+    const mode = String(cart?.createdMode || cart?.created_mode || "normal").trim().toLowerCase();
+    if (mode === "online") {
+      return {
+        label: "Đơn online",
+        shortLabel: "Online",
+        badgeClass: "source-online",
+        isOnline: true,
+      };
+    }
+    if (mode === "quick_export") {
+      return {
+        label: "Nhập hệ thống (Xuất nhanh)",
+        shortLabel: "Hệ thống",
+        badgeClass: "source-system",
+        isOnline: false,
+      };
+    }
+    return {
+      label: "Nhập hệ thống",
+      shortLabel: "Hệ thống",
+      badgeClass: "source-system",
+      isOnline: false,
+    };
+  }
+
   function getCartDetailRows(cart) {
     const statusMeta = getCartStatusMeta(cart);
+    const sourceMeta = getCartSourceMeta(cart);
     return [
       { label: "Mã đơn", value: cart.orderCode || "Chưa có" },
+      { label: "Nguồn đơn", value: sourceMeta.label },
       { label: "Khách hàng", value: cart.customerName || "Chưa có" },
       { label: "Địa chỉ giao", value: cart.shipAddress || "Chưa có" },
       { label: "Ghi chú", value: cart.note || "Chưa có" },
@@ -251,6 +279,7 @@ export function createSalesUi(deps) {
       detailToggleActionAttribute = "",
     } = options;
     const statusMeta = getCartStatusMeta(cart);
+    const sourceMeta = getCartSourceMeta(cart);
     const detailRows = getCartDetailRows(cart);
     const itemsMarkup = includeItems
       ? (cart.items.length
@@ -293,6 +322,7 @@ export function createSalesUi(deps) {
             <div class="report-card-head">
               <div>
                 <strong>Detail phiếu xuất</strong>
+                <span class="order-source-badge ${escapeHtml(sourceMeta.badgeClass)}">${escapeHtml(sourceMeta.shortLabel)}</span>
                 <span class="status-pill ${escapeHtml(statusMeta.statusClass)}">${escapeHtml(statusMeta.label)}</span>
               </div>
               ${detailToggleActionAttribute ? `<button type="button" class="secondary-button compact-button" ${detailToggleActionAttribute}>${detailCollapsed ? "Mở detail" : "Thu gọn detail"}</button>` : ""}
@@ -838,6 +868,7 @@ export function createSalesUi(deps) {
         const isSelected = String(state.expandedOrderId) === String(cart.id);
         const isMergeSelected = selectedMergeIds.some((cartId) => String(cartId) === String(cart.id));
         const statusMeta = getCartStatusMeta(cart);
+        const sourceMeta = getCartSourceMeta(cart);
         const compactMeta = `${formatDate(cart.completedAt || cart.committedAt || cart.cancelledAt || cart.updatedAt)} • ${cart.itemCount} dòng • Cần thu ${formatCurrency(cart.totalAmount)}`;
         const detailButtonLabel = isSelected ? "Đang xem" : "Detail";
         const allowPrint = canPrintCartDocument(cart);
@@ -854,7 +885,10 @@ export function createSalesUi(deps) {
         return `
         <article class="cart-queue-item selectable-card ${isSelected ? "is-selected-detail" : ""}" data-order-select="${cart.id}" tabindex="0" role="button" aria-pressed="${isSelected ? "true" : "false"}">
           <div class="queue-header">
-            <strong>${escapeHtml(cart.customerName)}</strong>
+            <div class="queue-title-group">
+              <strong>${escapeHtml(cart.customerName)}</strong>
+              <span class="order-source-badge ${escapeHtml(sourceMeta.badgeClass)}">${escapeHtml(sourceMeta.shortLabel)}</span>
+            </div>
             <span class="status-pill ${statusMeta.statusClass}">${statusMeta.label}</span>
           </div>
           <div class="queue-meta">

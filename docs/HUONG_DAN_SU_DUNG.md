@@ -317,6 +317,7 @@ Dùng màn này để:
 - đánh dấu `Đã thanh toán`
 - hủy đơn
 - xóa giỏ nháp tạo nhầm
+- phân biệt nhanh **Đơn online** (nhãn `Online`) với **Đơn nhập tại hệ thống** (nhãn `Hệ thống`) ngay trên thẻ đơn, trong `Detail` (`Nguồn đơn`), và lọc nhanh bằng dropdown `Tất cả nguồn / Đơn online / Đơn hệ thống` cạnh ô tìm kiếm
 
 ### Khi nào dùng từng nút
 

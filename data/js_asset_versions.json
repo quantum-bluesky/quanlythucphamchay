@@ -1,9 +1,9 @@
 {
-  "app_version": "4.5.0",
+  "app_version": "4.5.1",
   "files": {
     "app.js": {
       "counter": 1,
-      "sha256": "e89fabbc99bd1cecbe5ac177e296b5e31de00353cef368e8a878483c15d23aa0"
+      "sha256": "a1dccd047d178b3602357ec188ec2cdd045d30589bc9498771ea015ad1dc6673"
     },
     "bootstrap.js": {
       "counter": 1,
@@ -11,7 +11,7 @@
     },
     "modules/app-state.js": {
       "counter": 1,
-      "sha256": "fb2bf61da9a81cf35f3d40431c2f8d3cc9370208a24aa5ac3a5d74245999199a"
+      "sha256": "9aefe18d025db30acd6c257dc66cf2daacf0acbb94e4871d9025f584fe5342df"
     },
     "modules/controllers/bulk-orders-controller.js": {
       "counter": 1,
@@ -47,11 +47,11 @@
     },
     "modules/controllers/sales-controller.js": {
       "counter": 1,
-      "sha256": "5f735fee228870cab0f7f82c295c8529f0a1783ac818d35323e073e8bcfd98c5"
+      "sha256": "95df39405d8362bd5221137fc6fc7c14191639c26830e67174fab25ad102dcdf"
     },
     "modules/dom.js": {
       "counter": 1,
-      "sha256": "f43a501ee21bb6d97607c243e72b2beb60294a616e5a7a3906e0f01eeee7c5af"
+      "sha256": "df4c2a2fdf57a678d433d0ec6ba0cb259f7a1cc7d30af27ba338d5eace237ff9"
     },
     "modules/domain-helpers/inventory-domain.js": {
       "counter": 1,
@@ -75,7 +75,7 @@
     },
     "modules/screen-config.js": {
       "counter": 1,
-      "sha256": "ee9b7865c59ac43c527797fc6aef3431af65800133c8fc302013240d0e0a6cfd"
+      "sha256": "09759d8760fc7701c759156777b625bd97d262fd0f5679c605a1aa9f0f47da06"
     },
     "modules/sync-runtime.js": {
       "counter": 1,
@@ -115,7 +115,7 @@
     },
     "modules/ui/sales-ui.js": {
       "counter": 1,
-      "sha256": "a17d2bd6d619162a2701e8dee5ac761bb856347b7e6e6d4d81fa785029a2f3af"
+      "sha256": "a307ac1e0d2807a1b387129f14ac76d5386abd581c331fb92b6fb99256349033"
     },
     "modules/unit-quantity-editor.js": {
       "counter": 1,
@@ -135,7 +135,7 @@
     },
     "styles.css": {
       "counter": 1,
-      "sha256": "eb216a84ef2742b338e6cd12b6c957363f8df4d6b13e5e48a5e0a7feef591fa0"
+      "sha256": "1e09b39550005951b728b391e2804232f3af5460d1f2f0fb197e377afe5d089c"
     },
     "vendor/quill/quill.min.js": {
       "counter": 1,

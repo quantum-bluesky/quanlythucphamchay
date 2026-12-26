@@ -243,6 +243,7 @@ Mục tiêu:
 | 184 | `IT-ORDER-01` | `tests/integration/cross-client-sync.spec.js` | `npx playwright test tests/integration/cross-client-sync.spec.js --grep IT-ORDER-01` |
 | 185 | `IT-ADM-EDIT-01` | `tests/integration/test-admin-edit.spec.js` | `node node_modules/@playwright/test/cli.js test tests/integration/test-admin-edit.spec.js --grep IT-ADM-EDIT-01` |
 | 186 | `IT-REL-450` | `tests/integration/release-v450-ops.spec.js` | `npx playwright test tests/integration/release-v450-ops.spec.js --reporter=line` |
+| 187 | `IT-ORD-10` | `tests/integration/order-source-badge.spec.js` | `npx playwright test tests/integration/order-source-badge.spec.js --reporter=line` |
 
 ## 3. Test factory Flask
 

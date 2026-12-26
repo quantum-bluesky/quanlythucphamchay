@@ -830,6 +830,12 @@ export function registerSalesControllerEvents(contract) {
     renderers.renderCartQueue();
   });
 
+  dom.orderSourceFilter?.addEventListener("change", (event) => {
+    state.orderSourceFilter = event.target.value || "all";
+    state.pagination.orders = 1;
+    renderers.renderCartQueue();
+  });
+
   dom.showArchivedCarts.addEventListener("change", (event) => {
     state.showArchivedCarts = event.target.checked;
     state.pagination.orders = 1;

@@ -186,10 +186,10 @@ Liên kết detail hiện có:
   - theo dõi đơn đã xuất hàng
   - cập nhật thanh toán
 - thành phần chính:
-  - search đơn hàng
+  - search đơn hàng + bộ lọc nguồn đơn (`Tất cả nguồn / Đơn online / Đơn hệ thống`)
   - filter hiện đơn lưu trữ / đã hủy / đã thanh toán
-  - danh sách order card
-  - detail panel có nút `Lịch sử`
+  - danh sách order card (mỗi card hiển thị nhãn nguồn `Online` hoặc `Hệ thống` cạnh tên khách hàng)
+  - detail panel có nút `Lịch sử` và dòng `Nguồn đơn`
 - nguyên tắc UI:
   - checkbox `Hiện đơn đã thanh toán` phải hoạt động độc lập; user không cần bật thêm `Hiện đơn lưu trữ` mới xem được đơn đã thu tiền
   - đơn đã hủy mặc định ẩn để list gọn hơn; user chỉ bật lại khi cần tra cứu
