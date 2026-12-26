@@ -83,6 +83,91 @@ def inspect_20261222(client: RemoteStoreClient) -> int:
     return 0
 
 
+import copy
+
+
+def fix_20261222_prod(client: RemoteStoreClient) -> int:
+    state = client._request("GET", "api/state")
+    zero_names = {
+        "Ngọc A Di Đà Phật - F2412 Feliz Homes",
+        "Cô Nga",
+        "Ông bà nội & cháu Trâm",
+        "Cháu Ngân (gia sư tiếng Anh)",
+    }
+
+    # 1. Hủy & tạo lại 4 đơn biếu/cho (0đ) + Thủy F2416 (40k - bánh khúc tặng 0đ)
+    for cart in state.get("carts") or []:
+        if not str(cart.get("createdAt") or "").startswith("2026-12-22"):
+            continue
+        if cart.get("status") != "completed":
+            continue
+        cname = cart.get("customerName") or ""
+        items = cart.get("items") or []
+        subtotal = sum(float(i.get("unitPrice") or 0) * float(i.get("quantity") or 0) for i in items)
+        discount = float(cart.get("discountAmount") or 0)
+        total = max(0.0, subtotal - discount)
+
+        need_fix = (cname in zero_names and total > 0) or (cname == "Thủy F2416 Feliz Homes" and total > 40000)
+        if not need_fix:
+            continue
+
+        cid = cart["id"]
+        req_res = client._request("POST", f"api/orders/{cid}/cancel-request", payload={"reason": "Cập nhật đúng giá đơn ngày 22/12"})
+        req_obj = req_res.get("request") or {}
+        rid = req_obj.get("request_id") or req_obj.get("id")
+        if req_obj.get("status") != "approved" and rid:
+            client._request("POST", f"api/document-cancel-requests/{rid}/approve", payload={})
+
+        new_items = [
+            {
+                "product_id": i.get("productId") or i.get("product_id"),
+                "quantity": i.get("quantity"),
+                "unit_price": 0,
+            }
+            for i in items
+        ]
+        new_res = client._request("POST", "api/orders/quick-create", payload={
+            "customer_id": cart.get("customerId") or "",
+            "customer_name": cname,
+            "document_date": "2026-12-22",
+            "note": cart.get("note") or "",
+            "items": new_items,
+            "final_status": "completed",
+            "mark_paid": False,
+        })
+        new_cart = copy.deepcopy(new_res["cart"])
+        for it in new_cart.get("items") or []:
+            pid = it.get("productId") or it.get("product_id")
+            if cname in zero_names or (cname == "Thủy F2416 Feliz Homes" and pid == 118):
+                it["unitPrice"] = 0
+                it["unit_price"] = 0
+        client._request("POST", "api/admin/orders/edit-locked", payload={
+            "cart": new_cart,
+            "adminEditReason": "Chuẩn hóa giá đơn biếu/tặng ngày 22/12",
+        })
+        client._request("POST", "api/carts/payment", payload={
+            "cart_id": new_cart["id"],
+            "payment_status": "paid",
+            "paid_at": "2026-12-22",
+        })
+        print(f"  [+] Đã sửa {cname} -> {new_cart.get('orderCode')} (paid_at=2026-12-22)")
+
+    # 2. Đánh dấu đã thanh toán cho các phiếu nhập ngày 2026-12-22 đang ở trạng thái received
+    state = client._request("GET", "api/state")
+    for pu in state.get("purchases") or []:
+        if pu.get("status") == "received" and str(pu.get("receivedAt") or "").startswith("2026-12-22"):
+            sup_norm = _strip_accents(str(pu.get("supplierName") or pu.get("supplier") or ""))
+            if "chinh" in sup_norm or "dung chay" in sup_norm:
+                pay = client._request("POST", "api/purchases/payment", payload={
+                    "purchase_id": pu["id"],
+                    "paid_at": "2026-12-22",
+                })
+                print(f"  [+] Thanh toán phiếu nhập {pu.get('supplierName')}: {pay.get('message')}")
+
+    print()
+    return inspect_20261222(client)
+
+
 def main() -> int:
     client = RemoteStoreClient()
     client.login()
@@ -90,6 +175,8 @@ def main() -> int:
 
     if "--inspect" in sys.argv:
         return inspect_20261222(client)
+    if "--fix-prod" in sys.argv:
+        return fix_20261222_prod(client)
 
     state = client._request("GET", "api/state")
     purchases = state.get("purchases") or []
