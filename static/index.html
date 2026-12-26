@@ -905,19 +905,44 @@
           <button type="button" class="ghost-button compact-button" data-payment-tab="suppliers">Nhà cung cấp</button>
         </div>
 
+        <div class="payments-filter-bar" id="paymentsFilterBar">
+          <label>
+            <span>Trạng thái</span>
+            <select id="paymentFilterSelect">
+              <option value="unpaid">Chưa thanh toán</option>
+              <option value="partial">Thanh toán một phần</option>
+              <option value="paid">Đã thanh toán</option>
+              <option value="all">Tất cả</option>
+            </select>
+          </label>
+          <label>
+            <span>Phương thức</span>
+            <select id="paymentMethodFilter">
+              <option value="all">Mọi phương thức</option>
+              <option value="cash">Tiền mặt</option>
+              <option value="bank_transfer">Chuyển khoản</option>
+              <option value="other">Khác</option>
+              <option value="none">Chưa chọn</option>
+            </select>
+          </label>
+          <label>
+            <span>Từ ngày</span>
+            <input id="paymentDateFrom" type="date">
+          </label>
+          <label>
+            <span>Đến ngày</span>
+            <input id="paymentDateTo" type="date">
+          </label>
+          <div class="payments-filter-actions">
+            <button type="button" id="paymentResetFiltersButton" class="ghost-button compact-button">Đặt lại</button>
+          </div>
+        </div>
+
         <div class="sticky-toolbar payments-toolbar list-search-toolbar">
           <label class="search-box">
             <span class="sr-only">Tìm phiếu thanh toán</span>
             <input id="paymentsSearchInput" type="search"
-              placeholder="Tìm theo mã phiếu, khách hàng hoặc nhà cung cấp...">
-          </label>
-          <label>
-            <span>Lọc nhanh</span>
-            <select id="paymentFilterSelect">
-              <option value="unpaid">Chưa thanh toán</option>
-              <option value="paid">Đã thanh toán</option>
-              <option value="all">Tất cả</option>
-            </select>
+              placeholder="Tìm theo mã phiếu, khách hàng/NCC, ghi chú TT, mặt hàng...">
           </label>
         </div>
 

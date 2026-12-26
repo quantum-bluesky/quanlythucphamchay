@@ -158,6 +158,9 @@ export const state = {
   paymentManagement: {
     activeTab: "customers",
     filter: "unpaid",
+    methodFilter: "all",
+    dateFrom: "",
+    dateTo: "",
     selectedCustomerDocumentId: "",
     selectedSupplierDocumentId: "",
   },

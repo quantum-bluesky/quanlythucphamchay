@@ -1,9 +1,9 @@
 {
-  "app_version": "4.5.1",
+  "app_version": "4.5.2",
   "files": {
     "app.js": {
       "counter": 1,
-      "sha256": "a1dccd047d178b3602357ec188ec2cdd045d30589bc9498771ea015ad1dc6673"
+      "sha256": "9b5592176e4f650164eb6cc87e48e987c716d3ac1d393ddf73dad9220146aed2"
     },
     "bootstrap.js": {
       "counter": 1,
@@ -11,7 +11,7 @@
     },
     "modules/app-state.js": {
       "counter": 1,
-      "sha256": "9aefe18d025db30acd6c257dc66cf2daacf0acbb94e4871d9025f584fe5342df"
+      "sha256": "ef51279f29d5c0fa0253d69c851e7e3b9ad6ee41fab3da20334b3d9ffe71cf1e"
     },
     "modules/controllers/bulk-orders-controller.js": {
       "counter": 1,
@@ -31,7 +31,7 @@
     },
     "modules/controllers/payments-controller.js": {
       "counter": 1,
-      "sha256": "0e9833d9b69417e66abeb4571aeaeed17a9b4b95ebdfe6adee0ae0c8517a8464"
+      "sha256": "69113869a59a3b8f0679eb9787b0a388b44be72e8af403edcbde58053e972ab7"
     },
     "modules/controllers/products-controller.js": {
       "counter": 1,
@@ -51,7 +51,7 @@
     },
     "modules/dom.js": {
       "counter": 1,
-      "sha256": "df4c2a2fdf57a678d433d0ec6ba0cb259f7a1cc7d30af27ba338d5eace237ff9"
+      "sha256": "1ed573478592aa37b32129334a8d09342ec2ab6ac5c5f891e1076f28c67b0643"
     },
     "modules/domain-helpers/inventory-domain.js": {
       "counter": 1,
@@ -99,7 +99,7 @@
     },
     "modules/ui/payments-ui.js": {
       "counter": 1,
-      "sha256": "d5ea0ca190ba1bb0a2e48d627c8986bff9ac29b3f6019b4c3a204d054e95a060"
+      "sha256": "8f5ceba5c8ad020254e5c8d407727f2334a65dc6ac0345e05a192e543886af88"
     },
     "modules/ui/products-ui.js": {
       "counter": 1,
@@ -135,7 +135,7 @@
     },
     "styles.css": {
       "counter": 1,
-      "sha256": "1e09b39550005951b728b391e2804232f3af5460d1f2f0fb197e377afe5d089c"
+      "sha256": "50f4d2dc492fd1de0204f8b6509a4eba8a0bcfec779a1f7c7d60a023a2c9073b"
     },
     "vendor/quill/quill.min.js": {
       "counter": 1,

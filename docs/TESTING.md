@@ -740,3 +740,8 @@ Chạy `npm run test:integration -- tests/integration/unit-quantity-roundtrip.sp
 - `tests/integration/order-source-badge.spec.js`: kiểm tra nhãn `Online` / `Hệ thống` trên danh sách đơn, row `Nguồn đơn` trong `Detail` và bộ lọc `#orderSourceFilter`.
 - Chạy: `npx playwright test tests/integration/order-source-badge.spec.js --reporter=line`
 
+### Lọc và tìm kiếm thông tin thanh toán (`IT-PAY-02`)
+
+- `tests/integration/payments-search-filters.spec.js`: kiểm tra lọc theo trạng thái (`Chưa thanh toán / Thanh toán một phần / Đã thanh toán / Tất cả`), phương thức thanh toán, khoảng ngày (`Từ ngày / Đến ngày`), từ khóa tìm kiếm và nút `Đặt lại`.
+- Chạy: `npx playwright test tests/integration/payments-search-filters.spec.js --reporter=line`
+
