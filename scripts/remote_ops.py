@@ -35,16 +35,20 @@ def _strip_accents(text: str) -> str:
 
 
 def load_default_credentials(target_env: str = "") -> tuple[str, str, str]:
-    """Lấy cấu hình URL và thông tin đăng nhập mặc định từ env hoặc system_config.json."""
-    env_mode = (target_env or os.environ.get("REMOTE_ENV", "")).strip().lower()
-    if env_mode == "staging":
+    """Lấy cấu hình URL và thông tin đăng nhập mặc định. Mặc định ưu tiên Staging; chỉ dùng PROD_* khi chỉ định prod."""
+    env_mode = (target_env or os.environ.get("REMOTE_ENV", "staging")).strip().lower()
+    if os.environ.get("REMOTE_APP_URL") and not target_env:
+        default_url = os.environ["REMOTE_APP_URL"]
+        default_user = os.environ.get("REMOTE_ADMIN_USER", "")
+        default_pass = os.environ.get("REMOTE_ADMIN_PASSWORD", "")
+    elif env_mode in ("prod", "production"):
+        default_url = os.environ.get("PROD_APP_URL", os.environ.get("REMOTE_APP_URL", ""))
+        default_user = os.environ.get("PROD_ADMIN_USER", os.environ.get("REMOTE_ADMIN_USER", ""))
+        default_pass = os.environ.get("PROD_ADMIN_PASSWORD", os.environ.get("REMOTE_ADMIN_PASSWORD", ""))
+    else:
         default_url = os.environ.get("STAGING_APP_URL", "https://qts-home.duckdns.org/qltp/")
         default_user = os.environ.get("STAGING_ADMIN_USER", "")
         default_pass = os.environ.get("STAGING_ADMIN_PASSWORD", "")
-    else:
-        default_url = os.environ.get("REMOTE_APP_URL", os.environ.get("PROD_APP_URL", "https://qts-home.duckdns.org/qltp/"))
-        default_user = os.environ.get("REMOTE_ADMIN_USER", os.environ.get("PROD_ADMIN_USER", ""))
-        default_pass = os.environ.get("REMOTE_ADMIN_PASSWORD", os.environ.get("PROD_ADMIN_PASSWORD", ""))
 
     if (not default_user or not default_pass) and CONFIG_PATH.is_file():
         try:
@@ -527,6 +531,7 @@ def _format_table(headers: list[str], rows: list[list[str]]) -> str:
 
 def main():
     parser = argparse.ArgumentParser(description="Quản lý Vận hành Headless Remote cho Debian Server")
+    parser.add_argument("--env", choices=["staging", "prod", "production"], default="", help="Môi trường mục tiêu (mặc định: staging)")
     parser.add_argument("--url", default=None, help="URL máy chủ (mặc định từ env hoặc config)")
     parser.add_argument("--user", default=None, help="Tài khoản Master Admin")
     parser.add_argument("--password", default=None, help="Mật khẩu Master Admin")
@@ -606,7 +611,7 @@ def main():
         parser.print_help()
         sys.exit(0)
 
-    client = RemoteStoreClient(base_url=args.url, username=args.user, password=args.password)
+    client = RemoteStoreClient(base_url=args.url, username=args.user, password=args.password, target_env=args.env)
 
     try:
         if args.action == "status":
