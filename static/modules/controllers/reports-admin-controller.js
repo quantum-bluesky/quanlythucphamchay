@@ -634,4 +634,55 @@ export function registerReportsAdminControllerEvents(contract) {
       actions.showToast(error.message, true);
     }
   });
+
+  dom.expenseForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const expenseDate = String(dom.expenseDateInput?.value || "").trim();
+    const category = String(dom.expenseCategoryInput?.value || "").trim();
+    const amount = Number(dom.expenseAmountInput?.value || 0);
+    const note = String(dom.expenseNoteInput?.value || "").trim();
+    if (!expenseDate || !category || !Number.isFinite(amount) || amount <= 0) {
+      actions.showToast("Vui lòng nhập ngày chi, danh mục và số tiền > 0.", true);
+      return;
+    }
+    try {
+      const data = await actions.apiRequest("/api/expenses", {
+        method: "POST",
+        body: JSON.stringify({
+          expense_date: expenseDate,
+          category,
+          amount,
+          note,
+        }),
+      });
+      if (dom.expenseCategoryInput) dom.expenseCategoryInput.value = "ship";
+      if (dom.expenseAmountInput) dom.expenseAmountInput.value = "";
+      if (dom.expenseNoteInput) dom.expenseNoteInput.value = "";
+      await actions.refreshReportData();
+      renderers.renderReports();
+      actions.showToast(data.message || "Đã thêm chi phí vận hành.");
+    } catch (error) {
+      actions.showToast(error.message, true);
+    }
+  });
+
+  dom.reportExpenseList?.addEventListener("click", async (event) => {
+    const deleteBtn = event.target.closest("[data-delete-expense-id]");
+    if (!deleteBtn) return;
+    const expenseId = String(deleteBtn.dataset.deleteExpenseId || "").trim();
+    if (!expenseId) return;
+    if (!window.confirm("Xóa khoản chi phí vận hành này?")) {
+      return;
+    }
+    try {
+      const data = await actions.apiRequest(`/api/expenses/${encodeURIComponent(expenseId)}`, {
+        method: "DELETE",
+      });
+      await actions.refreshReportData();
+      renderers.renderReports();
+      actions.showToast(data.message || "Đã xóa chi phí vận hành.");
+    } catch (error) {
+      actions.showToast(error.message, true);
+    }
+  });
 }

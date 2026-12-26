@@ -1,9 +1,9 @@
 {
-  "app_version": "4.5.5",
+  "app_version": "4.5.6",
   "files": {
     "app.js": {
       "counter": 1,
-      "sha256": "ad10af3130c904cd8a2832e78aa492328faf7bfa5e6a9120e3726784d1447e92"
+      "sha256": "768a43fad6f29e8147c7c66a9119399af0ab3cb73329d265025c6a5d83ca450a"
     },
     "bootstrap.js": {
       "counter": 1,
@@ -11,7 +11,7 @@
     },
     "modules/app-state.js": {
       "counter": 1,
-      "sha256": "fbd46f6fc6478d839c672947561b4dc7439b65a90d85f298e907435a3339718a"
+      "sha256": "c6b06fcae100d8fd9695aa5b75ba609fc8a6c082f8f369cc0536475651005749"
     },
     "modules/controllers/bulk-orders-controller.js": {
       "counter": 1,
@@ -42,8 +42,8 @@
       "sha256": "485fd8c6698b48d71b37c60546ccb5ba713589810869e2352c545f9b444a4952"
     },
     "modules/controllers/reports-admin-controller.js": {
-      "counter": 1,
-      "sha256": "c45d02f570e639549a4a768431381aa18d3f79a492ee5068162681515f085d09"
+      "counter": 2,
+      "sha256": "4f92b1b75fdfea3cce92ef28dec7a039f34ff05a12175f15dd291fc4e4a5dd92"
     },
     "modules/controllers/sales-controller.js": {
       "counter": 1,
@@ -51,7 +51,7 @@
     },
     "modules/dom.js": {
       "counter": 1,
-      "sha256": "ef45241e6029ecb96a2ad7be7fb183223169b3d38b5b84729eb275527c5c6057"
+      "sha256": "a507be9f064089be37a58d801462892acd2b5eafcb02dcf94c92f2238cec762a"
     },
     "modules/domain-helpers/inventory-domain.js": {
       "counter": 1,
@@ -110,8 +110,8 @@
       "sha256": "2ccfee9039a31fb81026c025c76bc2478c6230c5418ace78ab0a1e686f2b3304"
     },
     "modules/ui/reports-admin-ui.js": {
-      "counter": 1,
-      "sha256": "13772a540be051044944f9462ae98de4a8ca5475e28bd87d60ebf563a48dc289"
+      "counter": 3,
+      "sha256": "5c09b316cd96e5f1706305b7cf9ba9cb9063173bc3043e169fd40b9cd9a1e2d9"
     },
     "modules/ui/sales-ui.js": {
       "counter": 1,

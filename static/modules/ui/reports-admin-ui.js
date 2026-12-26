@@ -64,6 +64,45 @@ export function createReportsAdminUi(deps) {
     ];
     dom.reportSummaryCards.innerHTML = reportCards.map((card) => `<article class="summary-card"><span>${escapeHtml(card.label)}</span><strong>${escapeHtml(card.value)}</strong><p class="panel-note">${escapeHtml(card.hint)}</p></article>`).join("");
 
+    if (dom.expenseDateInput && !dom.expenseDateInput.value) {
+      dom.expenseDateInput.value = new Date().toISOString().slice(0, 10);
+    }
+    if (dom.reportNetProfitSummary) {
+      const np = state.netProfitReport || {};
+      const npCards = [
+        { label: "Doanh thu (ròng)", value: formatCurrency(np.revenue ?? np.revenue_value ?? 0), hint: "Theo kỳ đang lọc" },
+        { label: "Lãi gộp", value: formatCurrency(np.gross_profit ?? np.gross_profit_value ?? 0), hint: "Doanh thu - Giá vốn" },
+        { label: "Chi phí vận hành", value: formatCurrency(np.total_expenses ?? np.operating_expenses ?? 0), hint: `${Number(np.expense_count || (state.expensesList || []).length)} khoản chi` },
+        { label: "Lãi ròng", value: formatCurrency(np.net_profit ?? np.net_profit_value ?? 0), hint: "Lãi gộp - Chi phí vận hành" },
+      ];
+      dom.reportNetProfitSummary.innerHTML = npCards.map((card) => `<article class="summary-card"><span>${escapeHtml(card.label)}</span><strong>${escapeHtml(card.value)}</strong><p class="panel-note">${escapeHtml(card.hint)}</p></article>`).join("");
+    }
+    if (dom.reportExpenseList) {
+      const expenses = Array.isArray(state.expensesList) ? state.expensesList : [];
+      const categoryLabels = {
+        ship: "Ship / Vận chuyển",
+        packaging: "Bao bì / Đóng gói",
+        other: "Chi phí khác",
+      };
+      dom.reportExpenseList.innerHTML = expenses.length
+        ? expenses.map((exp) => `
+          <article class="report-card">
+            <div class="report-card-head">
+              <strong>${escapeHtml(categoryLabels[String(exp.category || "").toLowerCase()] || exp.category || "Khác")}</strong>
+              <div class="line-actions">
+                <strong>${escapeHtml(formatCurrency(exp.amount || 0))}</strong>
+                <button type="button" class="danger-button compact-button" data-delete-expense-id="${escapeHtml(exp.id)}">Xóa</button>
+              </div>
+            </div>
+            <div class="report-card-row">
+              <span>${escapeHtml(formatDateOnly(exp.expense_date) || exp.expense_date || "")}</span>
+              <span>${escapeHtml(exp.note || "Không có ghi chú")}</span>
+            </div>
+          </article>
+        `).join("")
+        : '<div class="empty-state">Chưa có chi phí vận hành nào trong kỳ đang xem.</div>';
+    }
+
     const months = Array.isArray(state.reports.months) ? state.reports.months : [];
     dom.reportMonthTrend.innerHTML = months.length
       ? months.map((entry) => `<article class="report-card"><div class="report-card-head"><strong>${escapeHtml(formatMonthLabel(entry.month))}</strong><span class="status-pill ${Number(entry.net_quantity) >= 0 ? "draft" : "cancelled"}">${Number(entry.net_quantity) >= 0 ? "Tăng tồn" : "Giảm tồn"}</span></div><div class="report-metric-row"><span>Nhập</span><strong class="report-highlight">${escapeHtml(formatQuantity(entry.in_quantity))}</strong></div><div class="report-metric-row"><span>Xuất</span><strong class="report-warning">${escapeHtml(formatQuantity(entry.out_quantity))}</strong></div><div class="report-card-row"><span>Chi nhập hàng</span><span>${escapeHtml(formatCurrency(entry.purchase_value))}</span></div><div class="report-card-row"><span>Doanh thu</span><span>${escapeHtml(formatCurrency(entry.revenue_value))}</span></div><div class="report-card-row"><span>Hoàn khách / Trả NCC</span><span>${escapeHtml(formatCurrency(entry.customer_return_value))} / ${escapeHtml(formatCurrency(entry.supplier_return_value))}</span></div><div class="report-card-row"><span>Điều chỉnh tồn</span><span>+${escapeHtml(formatQuantity(entry.adjustment_in_quantity))} / -${escapeHtml(formatQuantity(entry.adjustment_out_quantity))}</span></div><div class="report-card-row"><span>Giá vốn</span><span>${escapeHtml(formatCurrency(entry.cogs_value))}</span></div><div class="report-card-row"><span>Lãi gộp</span><span class="${Number(entry.gross_profit_value) >= 0 ? "report-highlight" : "report-warning"}">${escapeHtml(formatCurrency(entry.gross_profit_value))}</span></div></article>`).join("")

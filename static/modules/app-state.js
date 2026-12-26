@@ -28,6 +28,8 @@ export const state = {
   transactions: [],
   summary: null,
   reports: null,
+  netProfitReport: null,
+  expensesList: [],
   adminLegacyAudit: null,
   adminLegacyAuditLoading: false,
   auditHistory: {
