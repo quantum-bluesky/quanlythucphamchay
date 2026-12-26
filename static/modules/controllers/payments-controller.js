@@ -55,6 +55,38 @@ export function registerPaymentsControllerEvents(contract) {
     renderers.renderPaymentsScreen();
   });
 
+  dom.paymentMethodFilter?.addEventListener("change", (event) => {
+    state.paymentManagement.methodFilter = event.target.value || "all";
+    state.pagination.paymentCustomers = 1;
+    state.pagination.paymentSuppliers = 1;
+    renderers.renderPaymentsScreen();
+  });
+
+  dom.paymentDateFrom?.addEventListener("change", (event) => {
+    state.paymentManagement.dateFrom = event.target.value || "";
+    state.pagination.paymentCustomers = 1;
+    state.pagination.paymentSuppliers = 1;
+    renderers.renderPaymentsScreen();
+  });
+
+  dom.paymentDateTo?.addEventListener("change", (event) => {
+    state.paymentManagement.dateTo = event.target.value || "";
+    state.pagination.paymentCustomers = 1;
+    state.pagination.paymentSuppliers = 1;
+    renderers.renderPaymentsScreen();
+  });
+
+  dom.paymentResetFiltersButton?.addEventListener("click", () => {
+    state.paymentSearchTerm = "";
+    state.paymentManagement.filter = "unpaid";
+    state.paymentManagement.methodFilter = "all";
+    state.paymentManagement.dateFrom = "";
+    state.paymentManagement.dateTo = "";
+    state.pagination.paymentCustomers = 1;
+    state.pagination.paymentSuppliers = 1;
+    renderers.renderPaymentsScreen();
+  });
+
   dom.paymentDocumentList?.addEventListener("click", (event) => {
     const button = event.target.closest("[data-payment-list-action]");
     if (!button) {

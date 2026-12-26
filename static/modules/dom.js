@@ -162,6 +162,10 @@ export const paymentsSection = document.querySelector('[data-menu-section="payme
 export const paymentTabBar = document.getElementById("paymentTabBar");
 export const paymentsSearchInput = document.getElementById("paymentsSearchInput");
 export const paymentFilterSelect = document.getElementById("paymentFilterSelect");
+export const paymentMethodFilter = document.getElementById("paymentMethodFilter");
+export const paymentDateFrom = document.getElementById("paymentDateFrom");
+export const paymentDateTo = document.getElementById("paymentDateTo");
+export const paymentResetFiltersButton = document.getElementById("paymentResetFiltersButton");
 export const paymentSummaryCards = document.getElementById("paymentSummaryCards");
 export const paymentDetailPanel = document.getElementById("paymentDetailPanel");
 export const paymentDocumentList = document.getElementById("paymentDocumentList");

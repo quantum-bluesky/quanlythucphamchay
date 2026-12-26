@@ -1,3 +1,5 @@
+import * as utils from "../utils.js";
+
 export function createPaymentsUi(deps) {
   const {
     state,
@@ -22,6 +24,18 @@ export function createPaymentsUi(deps) {
     return String(state.paymentManagement?.filter || "unpaid").trim() || "unpaid";
   }
 
+  function getPaymentMethodFilter() {
+    return String(state.paymentManagement?.methodFilter || "all").trim() || "all";
+  }
+
+  function getPaymentDateFrom() {
+    return String(state.paymentManagement?.dateFrom || "").trim();
+  }
+
+  function getPaymentDateTo() {
+    return String(state.paymentManagement?.dateTo || "").trim();
+  }
+
   function getActiveTab() {
     const activeTab = String(state.paymentManagement?.activeTab || "customers").trim();
     return activeTab === "suppliers" ? "suppliers" : "customers";
@@ -42,7 +56,7 @@ export function createPaymentsUi(deps) {
   }
 
   function normalizeSearchText(value = "") {
-    return String(value || "").trim().toLowerCase();
+    return utils.normalizeText(value);
   }
 
   function getPaymentMethodLabel(value = "") {
@@ -67,61 +81,99 @@ export function createPaymentsUi(deps) {
   function getCustomerPaymentDocuments() {
     return (state.carts || [])
       .filter((cart) => String(cart.status || "").trim() === "completed")
-      .map((cart) => ({
-        kind: "cart",
-        id: String(cart.id || ""),
-        code: String(cart.orderCode || cart.id || "").trim(),
-        counterpartName: String(cart.customerName || "Khách lẻ").trim() || "Khách lẻ",
-        totalAmount: Number(cart.totalAmount || 0),
-        createdAt: cart.createdAt || "",
-        updatedAt: cart.updatedAt || "",
-        paidAt: cart.paidAt || cart.paid_at || "",
-        paymentMethod: String(cart.paymentMethod || cart.payment_method || "").trim(),
-        paymentNote: String(cart.paymentNote || cart.payment_note || "").trim(),
-        paymentStatus: String(cart.paymentStatus || "unpaid").trim() === "paid" ? "paid" : "unpaid",
-      }));
+      .map((cart) => {
+        const totalAmount = Number(cart.totalAmount || 0);
+        const paidAmount = Number(cart.paidAmount ?? cart.paid_amount ?? 0);
+        const paymentStatus = String(cart.paymentStatus || "unpaid").trim() === "paid" ? "paid" : "unpaid";
+        const paidAt = cart.paidAt || cart.paid_at || "";
+        const completedAt = cart.completedAt || cart.completed_at || "";
+        return {
+          kind: "cart",
+          id: String(cart.id || ""),
+          code: String(cart.orderCode || cart.id || "").trim(),
+          counterpartName: String(cart.customerName || "Khách lẻ").trim() || "Khách lẻ",
+          totalAmount,
+          paidAmount,
+          isPartial: paymentStatus !== "paid" && paidAmount > 0 && paidAmount < totalAmount,
+          createdAt: cart.createdAt || "",
+          updatedAt: cart.updatedAt || "",
+          paidAt,
+          effectiveDate: toDateInputValue(paidAt || completedAt || cart.updatedAt || cart.createdAt),
+          itemsSummary: (cart.items || []).map((item) => item.productName || "").filter(Boolean).join(" "),
+          paymentMethod: String(cart.paymentMethod || cart.payment_method || "").trim(),
+          paymentNote: String(cart.paymentNote || cart.payment_note || "").trim(),
+          paymentStatus,
+        };
+      });
   }
 
   function getSupplierPaymentDocuments() {
     return (state.purchases || [])
       .filter((purchase) => ["received", "paid"].includes(String(purchase.status || "").trim()))
-      .map((purchase) => ({
-        kind: "purchase",
-        id: String(purchase.id || ""),
-        code: String(purchase.receiptCode || purchase.receipt_code || purchase.id || "").trim(),
-        counterpartName: String(purchase.supplierName || "Phiếu nhập chưa có NCC").trim() || "Phiếu nhập chưa có NCC",
-        totalAmount: Number(purchase.totalAmount || 0),
-        createdAt: purchase.createdAt || "",
-        updatedAt: purchase.updatedAt || "",
-        paidAt: purchase.paidAt || purchase.paid_at || "",
-        paymentMethod: String(purchase.paymentMethod || purchase.payment_method || "").trim(),
-        paymentNote: String(purchase.paymentNote || purchase.payment_note || "").trim(),
-        paymentStatus: String(purchase.status || "").trim() === "paid" ? "paid" : "unpaid",
-      }));
+      .map((purchase) => {
+        const totalAmount = Number(purchase.totalAmount || 0);
+        const paidAmount = Number(purchase.paidAmount ?? purchase.paid_amount ?? 0);
+        const paymentStatus = String(purchase.status || "").trim() === "paid" ? "paid" : "unpaid";
+        const paidAt = purchase.paidAt || purchase.paid_at || "";
+        const receivedAt = purchase.receivedAt || purchase.received_at || "";
+        return {
+          kind: "purchase",
+          id: String(purchase.id || ""),
+          code: String(purchase.receiptCode || purchase.receipt_code || purchase.id || "").trim(),
+          counterpartName: String(purchase.supplierName || "Phiếu nhập chưa có NCC").trim() || "Phiếu nhập chưa có NCC",
+          totalAmount,
+          paidAmount,
+          isPartial: paymentStatus !== "paid" && paidAmount > 0 && paidAmount < totalAmount,
+          createdAt: purchase.createdAt || "",
+          updatedAt: purchase.updatedAt || "",
+          paidAt,
+          effectiveDate: toDateInputValue(paidAt || receivedAt || purchase.updatedAt || purchase.createdAt),
+          itemsSummary: (purchase.items || []).map((item) => item.productName || "").filter(Boolean).join(" "),
+          paymentMethod: String(purchase.paymentMethod || purchase.payment_method || "").trim(),
+          paymentNote: String(purchase.paymentNote || purchase.payment_note || "").trim(),
+          paymentStatus,
+        };
+      });
   }
 
   function getVisiblePaymentDocuments(tab = getActiveTab()) {
     const searchTerm = normalizeSearchText(state.paymentSearchTerm);
     const filter = getPaymentFilter();
+    const methodFilter = getPaymentMethodFilter();
+    const dateFrom = getPaymentDateFrom();
+    const dateTo = getPaymentDateTo();
     const source = tab === "suppliers"
       ? getSupplierPaymentDocuments()
       : getCustomerPaymentDocuments();
     return source
       .filter((document) => {
-        if (filter !== "all" && document.paymentStatus !== filter) {
+        if (filter === "partial") {
+          if (!document.isPartial) return false;
+        } else if (filter !== "all" && document.paymentStatus !== filter) {
+          return false;
+        }
+        if (methodFilter === "none") {
+          if (document.paymentMethod) return false;
+        } else if (methodFilter !== "all" && document.paymentMethod !== methodFilter) {
+          return false;
+        }
+        if (dateFrom && (!document.effectiveDate || document.effectiveDate < dateFrom)) {
+          return false;
+        }
+        if (dateTo && (!document.effectiveDate || document.effectiveDate > dateTo)) {
           return false;
         }
         if (!searchTerm) {
           return true;
         }
-        const haystack = [
+        const haystack = normalizeSearchText([
           document.code,
           document.counterpartName,
           document.paymentNote,
+          document.itemsSummary,
         ]
           .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
+          .join(" "));
         return haystack.includes(searchTerm);
       })
       .sort((left, right) => {
@@ -279,7 +331,7 @@ export function createPaymentsUi(deps) {
               <span>${escapeHtml(compactMeta)}</span>
             </div>
             <div class="queue-meta">
-              <span>${escapeHtml(isPaid ? `TT: ${formatDate(document.paidAt) || "Đã lưu"}` : "Còn nợ")}</span>
+              <span>${escapeHtml(isPaid ? `TT: ${formatDate(document.paidAt) || "Đã lưu"}` : document.isPartial ? `Đã trả ${formatCurrency(document.paidAmount)} / ${formatCurrency(document.totalAmount)}` : "Còn nợ")}</span>
               <span>${escapeHtml(getPaymentMethodLabel(document.paymentMethod))}</span>
             </div>
             <div class="queue-actions">
@@ -299,6 +351,15 @@ export function createPaymentsUi(deps) {
     }
     if (dom.paymentFilterSelect) {
       dom.paymentFilterSelect.value = getPaymentFilter();
+    }
+    if (dom.paymentMethodFilter) {
+      dom.paymentMethodFilter.value = getPaymentMethodFilter();
+    }
+    if (dom.paymentDateFrom) {
+      dom.paymentDateFrom.value = getPaymentDateFrom();
+    }
+    if (dom.paymentDateTo) {
+      dom.paymentDateTo.value = getPaymentDateTo();
     }
     dom.paymentTabBar?.querySelectorAll("[data-payment-tab]").forEach((button) => {
       const isActive = button.dataset.paymentTab === activeTab;

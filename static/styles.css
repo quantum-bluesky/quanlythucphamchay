@@ -1139,6 +1139,27 @@ button:disabled {
   font-weight: 600;
 }
 
+.payments-filter-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 8px;
+  align-items: end;
+  margin-bottom: 12px;
+}
+
+.payments-filter-bar label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.payments-filter-actions {
+  display: flex;
+  align-items: flex-end;
+}
+
 .inline-price-edit {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
