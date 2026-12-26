@@ -765,3 +765,8 @@ Chạy `npm run test:integration -- tests/integration/unit-quantity-roundtrip.sp
 - `tests/integration/reports-net-profit-expenses.spec.js`: kiểm tra thêm chi phí vận hành, cập nhật thẻ `Chi phí vận hành` / `Lãi ròng`, và xóa chi phí trên màn `8. Báo cáo`.
 - Chạy: `npx playwright test tests/integration/reports-net-profit-expenses.spec.js --reporter=line`
 
+### UI Cảnh báo HSD & Phiếu kiểm kê theo đợt (`IT-INV-04`)
+
+- `tests/integration/inventory-expiry-stocktake.spec.js`: kiểm tra mở cảnh báo lô sắp hết hạn (`/api/inventory/expiring-batches`) và tạo phiếu kiểm kê theo đợt (`/api/inventory/stocktake`) trên màn `1. Tồn kho`.
+- Chạy: `npx playwright test tests/integration/inventory-expiry-stocktake.spec.js --reporter=line`
+

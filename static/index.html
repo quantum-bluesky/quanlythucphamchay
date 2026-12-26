@@ -183,6 +183,48 @@
         <div id="productGrid" class="product-list"></div>
       </section>
 
+      <section id="expiringBatchesSection" class="panel product-collapse-card is-collapsed">
+        <div class="subheading">
+          <div>
+            <p class="panel-kicker">Hạn sử dụng (HSD)</p>
+            <h3>Cảnh báo lô hết hạn / sắp hết hạn</h3>
+          </div>
+          <button type="button" id="expiringBatchesToggleButton" class="ghost-button compact-button">Xem cảnh báo HSD</button>
+        </div>
+        <div id="expiringBatchesBody" class="product-collapse-body" hidden></div>
+      </section>
+
+      <section id="stocktakeSection" class="panel product-collapse-card is-collapsed">
+        <div class="subheading">
+          <div>
+            <p class="panel-kicker">Kiểm kê kho</p>
+            <h3>Tạo phiếu kiểm kê theo đợt</h3>
+          </div>
+          <button type="button" id="stocktakeToggleButton" class="ghost-button compact-button">Mở kiểm kê</button>
+        </div>
+        <div id="stocktakeBody" class="product-collapse-body" hidden>
+          <div class="quick-form">
+            <label>
+              <span>Sản phẩm</span>
+              <input id="stocktakeProductInput" type="text" list="productOptions" placeholder="Chọn sản phẩm cần kiểm kê">
+            </label>
+            <label>
+              <span>Tồn thực tế</span>
+              <input id="stocktakeActualQtyInput" type="number" min="0" step="any" placeholder="Số lượng thực đếm">
+            </label>
+            <button type="button" id="stocktakeAddItemButton" class="secondary-button compact-button">+ Thêm dòng</button>
+          </div>
+          <div id="stocktakeItemsList" class="report-list"></div>
+          <div class="quick-form" style="margin-top: 8px;">
+            <label>
+              <span>Ghi chú kiểm kê</span>
+              <input id="stocktakeNoteInput" type="text" maxlength="160" placeholder="VD: Kiểm kê cuối tuần">
+            </label>
+            <button type="button" id="stocktakeSubmitButton" class="primary-button compact-button">Lưu phiếu kiểm kê</button>
+          </div>
+        </div>
+      </section>
+
       <section id="inventoryReceiptSection" class="panel product-collapse-card is-collapsed">
         <div class="subheading">
           <div>

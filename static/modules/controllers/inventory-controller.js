@@ -550,4 +550,93 @@ export function registerInventoryControllerEvents(contract) {
       actions.showToast(error.message, true);
     }
   });
+
+  dom.expiringBatchesToggleButton?.addEventListener("click", async () => {
+    state.expiringBatchesOpen = !Boolean(state.expiringBatchesOpen);
+    if (state.expiringBatchesOpen) {
+      try {
+        state.expiringBatchesData = await actions.apiRequest("/api/inventory/expiring-batches?within_days=7");
+      } catch (error) {
+        actions.showToast(error.message, true);
+      }
+    }
+    renderers.renderExpiringBatchesSection();
+  });
+
+  dom.stocktakeToggleButton?.addEventListener("click", () => {
+    state.stocktakeOpen = !Boolean(state.stocktakeOpen);
+    renderers.renderStocktakeSection();
+  });
+
+  dom.stocktakeAddItemButton?.addEventListener("click", () => {
+    if (!requireInventoryAdjustAccess()) return;
+    const text = String(dom.stocktakeProductInput?.value || "").trim().toLowerCase();
+    const product = state.products.find((p) => String(p.name || "").trim().toLowerCase() === text)
+      || state.products.find((p) => String(p.name || "").trim().toLowerCase().includes(text));
+    if (!product) {
+      actions.showToast("Vui lòng chọn đúng sản phẩm cần kiểm kê.", true);
+      return;
+    }
+    const actualRaw = dom.stocktakeActualQtyInput?.value;
+    const actualQuantity = Number(actualRaw);
+    if (actualRaw === "" || !Number.isFinite(actualQuantity) || actualQuantity < 0) {
+      actions.showToast("Số lượng tồn thực tế phải >= 0.", true);
+      return;
+    }
+    const existing = (state.stocktakeItems || []).find((entry) => Number(entry.productId) === Number(product.id));
+    if (existing) {
+      existing.actualQuantity = actualQuantity;
+    } else {
+      state.stocktakeItems.push({
+        productId: Number(product.id),
+        productName: product.name,
+        unit: product.unit,
+        currentStock: Number(product.current_stock || 0),
+        actualQuantity,
+      });
+    }
+    if (dom.stocktakeProductInput) dom.stocktakeProductInput.value = "";
+    if (dom.stocktakeActualQtyInput) dom.stocktakeActualQtyInput.value = "";
+    renderers.renderStocktakeSection();
+  });
+
+  dom.stocktakeItemsList?.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-stocktake-remove-index]");
+    if (!btn) return;
+    const idx = Number(btn.dataset.stocktakeRemoveIndex || -1);
+    if (idx >= 0) {
+      state.stocktakeItems.splice(idx, 1);
+      renderers.renderStocktakeSection();
+    }
+  });
+
+  dom.stocktakeSubmitButton?.addEventListener("click", async () => {
+    if (!requireInventoryAdjustAccess()) return;
+    const items = Array.isArray(state.stocktakeItems) ? state.stocktakeItems : [];
+    if (!items.length) {
+      actions.showToast("Chưa có dòng kiểm kê nào.", true);
+      return;
+    }
+    try {
+      const note = String(dom.stocktakeNoteInput?.value || "").trim();
+      const data = await actions.apiRequest("/api/inventory/stocktake", {
+        method: "POST",
+        body: JSON.stringify({
+          items: items.map((item) => ({
+            product_id: item.productId,
+            actual_quantity: item.actualQuantity,
+          })),
+          reason: note || "Kiểm kê kho theo đợt",
+          note,
+        }),
+      });
+      state.stocktakeItems = [];
+      if (dom.stocktakeNoteInput) dom.stocktakeNoteInput.value = "";
+      await actions.refreshData();
+      renderers.renderStocktakeSection();
+      actions.showToast(data.message || "Đã lưu phiếu kiểm kê.");
+    } catch (error) {
+      actions.showToast(error.message, true);
+    }
+  });
 }
