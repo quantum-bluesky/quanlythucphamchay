@@ -1086,6 +1086,59 @@ button:disabled {
   box-shadow: none;
 }
 
+.queue-title-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.order-source-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.order-source-badge.source-online {
+  background: rgba(14, 116, 144, 0.14);
+  color: #0e7490;
+  border: 1px solid rgba(14, 116, 144, 0.28);
+}
+
+.order-source-badge.source-system {
+  background: rgba(91, 86, 75, 0.1);
+  color: var(--muted);
+  border: 1px solid rgba(91, 86, 75, 0.18);
+}
+
+.order-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.order-toolbar .search-box {
+  flex: 1 1 200px;
+}
+
+.order-source-filter {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .inline-price-edit {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;

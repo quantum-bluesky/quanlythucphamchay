@@ -84,6 +84,7 @@ export const showArchivedCarts = document.getElementById("showArchivedCarts");
 export const showCancelledOrders = document.getElementById("showCancelledOrders");
 export const showPaidOrders = document.getElementById("showPaidOrders");
 export const orderSearchInput = document.getElementById("orderSearchInput");
+export const orderSourceFilter = document.getElementById("orderSourceFilter");
 export const orderDetailPanel = document.getElementById("orderDetailPanel");
 export const cartQueueList = document.getElementById("cartQueueList");
 export const customerForm = document.getElementById("customerForm");

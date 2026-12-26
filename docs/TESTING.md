@@ -735,3 +735,8 @@ Chạy `npm run test:integration -- tests/integration/unit-quantity-roundtrip.sp
 - Chạy: `npx playwright test tests/integration/release-v450-ops.spec.js --reporter=line`
 - Verify trên Staging: `python scripts/verify_staging_release_v450.py`
 
+### Phân biệt đơn online và đơn nhập tại hệ thống (`IT-ORD-10`)
+
+- `tests/integration/order-source-badge.spec.js`: kiểm tra nhãn `Online` / `Hệ thống` trên danh sách đơn, row `Nguồn đơn` trong `Detail` và bộ lọc `#orderSourceFilter`.
+- Chạy: `npx playwright test tests/integration/order-source-badge.spec.js --reporter=line`
+

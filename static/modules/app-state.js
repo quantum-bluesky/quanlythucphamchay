@@ -152,6 +152,7 @@ export const state = {
   showArchivedCarts: false,
   showCancelledOrders: false,
   showPaidOrders: false,
+  orderSourceFilter: "all",
   showCancelledPurchases: false,
   showPaidPurchases: false,
   paymentManagement: {

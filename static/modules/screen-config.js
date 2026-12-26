@@ -127,7 +127,7 @@ export const SCREEN_HELP = {
     steps: [
       "Đơn mới hoặc đơn nháp được khách bổ sung trên trang public sẽ báo bằng chuông trên thanh header; app tự kiểm tra cập nhật khi trang đang mở và khi quay lại tab.",
       "Bấm chuông để mở danh sách Đơn hàng. Số báo chưa xem được giữ lại khi tải lại trang và được xóa sau khi bạn mở danh sách.",
-      "Dùng ô tìm kiếm để lọc theo khách hàng, mã đơn hoặc tên mặt hàng.",
+      "Mỗi thẻ đơn và phần `Detail` hiển thị nhãn nguồn `Online` (đơn khách đặt từ web) hoặc `Hệ thống` (đơn tạo/xuất nhanh trong app); dùng ô tìm kiếm hoặc bộ lọc `Tất cả nguồn / Đơn online / Đơn hệ thống` để lọc nhanh.",
       "Mặc định list ưu tiên các đơn đang chờ xử lý gồm `Nháp` và `Chốt đơn`; bật `Hiện đơn lưu trữ` khi cần xem các đơn đã xuất chưa thanh toán hoặc đơn đã hủy.",
       "Checkbox `Hiện đơn đã thanh toán` hoạt động độc lập: chỉ cần bật checkbox này là list sẽ hiện các đơn đã thu tiền, không cần bật thêm `Hiện đơn lưu trữ`.",
       "Khi đi từ màn Khách hàng sang, app có thể tự lọc đúng theo khách; nếu khách chỉ có 1 phiếu thì màn này sẽ tự mở thẳng phần detail của phiếu đó, kể cả khi đơn đã `Đã xuất hàng` hoặc `Đã thanh toán`.",
