@@ -385,6 +385,12 @@ Lưu ý:
 | 334 | `UT-WEB-146` | Kiểm tra CLI mặc định chọn Flask và vẫn hỗ trợ chọn legacy để rollback. |
 | 335 | `UT-WEB-147` | Kiểm tra Waitress giữ subpath prefix cấu hình và hỗ trợ `SCRIPT_NAME` khi proxy strip prefix. |
 | 336 | `UT-WEB-148` | Kiểm tra `APP_URL_PREFIX` được chuẩn hóa và chuyển vào Waitress khi khởi chạy. |
-
-
+| 337 | `IT-REL-450` | Kiểm tra luồng release tổng hợp `v4.5.0` trên môi trường thật: lọc nguồn đơn, tìm kiếm thanh toán, xuất nhanh biếu/tặng `0đ`, bill Zalo, thanh toán từng phần, chi phí & lãi ròng, kiểm kê lô. |
+| 338 | `IT-ORD-10` | Kiểm tra hiển thị badge nguồn đơn (`Online` / `Hệ thống`) trên thẻ đơn hàng, trong `Detail`, và bộ lọc nguồn đơn (`Tất cả nguồn / Đơn online / Đơn hệ thống`). |
+| 339 | `IT-PAY-02` | Kiểm tra tìm kiếm và bộ lọc đa điều kiện trên màn `Thanh toán` (từ khóa mã/tên, trạng thái, phương thức, khoảng ngày). |
+| 340 | `IT-QUICK-08` | Kiểm tra checkbox `Biếu/tặng 0đ` trong khối `Xử lý nhanh` màn `Tạo đơn xuất hàng`, giữ nguyên giá `0đ` sau khi lưu và không tự điền lại giá niêm yết. |
+| 341 | `IT-ORD-11` | Kiểm tra nút `Bill Zalo` trên card đơn hàng và trong `Detail` mở modal xem trước nội dung hóa đơn và cho phép copy text gửi Zalo. |
+| 342 | `IT-PAY-03` | Kiểm tra nhập số tiền `Thanh toán từng phần` và bảng `Tổng hợp công nợ` theo Khách hàng / Nhà cung cấp trên màn `Thanh toán`. |
+| 343 | `IT-REP-02` | Kiểm tra ghi nhận `Chi phí vận hành` (ship, bao bì, khác) và hiển thị thẻ `Lãi ròng` trên màn `Báo cáo`. |
+| 344 | `IT-INV-04` | Kiểm tra khối `Cảnh báo lô sắp hết hạn` và luồng `Kiểm kê lô` (chọn lô, nhập tồn thực tế, tạo phiếu kiểm kê điều chỉnh) trên màn `Tồn kho`. |
 

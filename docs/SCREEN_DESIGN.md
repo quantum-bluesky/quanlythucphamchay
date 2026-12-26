@@ -64,6 +64,7 @@ Liên kết detail hiện có:
   - badge `Chờ xuất` / `Chờ nhập` có thêm `số phiếu / tổng số lượng` đang chờ theo sản phẩm
   - nút `Xử lý nhập thiếu` để mở planner batch khi cần gom nhập định kỳ
   - nút `Lịch sử biến động` để mở màn tra cứu riêng
+  - khối `Lô sắp hết hạn` (lọc theo ngưỡng số ngày / đã quá hạn) và nút `Kiểm kê lô` để nhập tồn thực tế theo từng lô
 - hành động chính:
   - `Xuất`
   - `Nhập`
@@ -197,6 +198,7 @@ Liên kết detail hiện có:
   - đơn `draft` có nút `Chốt đơn` nhanh ngay trên card trên tablet/PC
   - đơn `committed` có nút `Xuất hàng` nhanh ngay trên card trên tablet/PC
   - list đơn có thêm nút `In` cho các phiếu chưa thanh toán; riêng phiếu đã thanh toán chỉ giữ `In` trong phần detail để list gọn hơn
+  - nút `Bill Zalo` trên card đơn và trong `Detail` mở modal xem trước mẫu hóa đơn text để copy gửi khách qua Zalo
   - card đơn có button `Detail` để mở panel detail; trong panel này metadata hiện đầy đủ, còn danh sách mặt hàng mặc định thu gọn và chỉ mở ra khi user cần xem
   - khi đi từ màn `customers`, list có thể tự lọc đúng theo `customerId`; nếu chỉ còn 1 phiếu phù hợp thì detail của phiếu đó phải tự mở kể cả với đơn `Đã xuất hàng` hoặc `Đã thanh toán`
   - card đơn `committed` có thể hiện thêm input `Địa chỉ giao` và `Giảm giá khuyến mại` trong detail
@@ -317,15 +319,14 @@ Liên kết detail hiện có:
 - thành phần chính:
   - tab `Khách hàng` và `Nhà cung cấp`
   - search theo mã phiếu / tên khách / tên NCC
-  - filter `Chưa thanh toán / Đã thanh toán / Tất cả`
-  - summary cards
+  - filter kết hợp theo trạng thái (`Chưa thanh toán / Đã thanh toán / Tất cả`), phương thức thanh toán và khoảng ngày (`Từ ngày` – `Đến ngày`)
+  - summary cards & khối `Tổng hợp công nợ` theo Khách hàng / Nhà cung cấp
   - danh sách phiếu dạng card
   - panel detail thanh toán
 - nguyên tắc UI:
   - ưu tiên list gọn, highlight phiếu `Chưa thanh toán` trước
-  - user chỉ cần bấm vào một card để thấy ngay `ngày thanh toán`, `phương thức`, `ghi chú` và nút `Đánh dấu đã thanh toán`
-  - giữ ngôn ngữ đơn giản như `Còn nợ`, `Đã thanh toán`; tránh thuật ngữ kế toán khó
-  - mỗi phiếu hiện chỉ có một trạng thái thanh toán duy nhất; không thiết kế UI cho trả góp hay nhiều lần thanh toán ở phase này
+  - user chỉ cần bấm vào một card để thấy ngay `ngày thanh toán`, `phương thức`, `ghi chú`, ô nhập `Thanh toán từng phần` (`paid_amount`) và nút `Đánh dấu đã thanh toán`
+  - giữ ngôn ngữ đơn giản như `Còn nợ`, `Đã thanh toán`, `Đã trả một phần`; tránh thuật ngữ kế toán khó
   - phải có nút `Mở phiếu gốc` để quay lại đúng màn `orders` hoặc `purchases` mà vẫn giữ trải nghiệm mobile đơn giản
   - tab `Khách hàng` chỉ lấy đơn `completed/paid`; tab `Nhà cung cấp` chỉ lấy phiếu nhập `received/paid`
 
@@ -378,11 +379,12 @@ Liên kết detail hiện có:
 ### `reports` - Báo cáo
 
 - mục tiêu:
-  - xem nhập/xuất, doanh thu, giá vốn, lãi gộp
+  - xem nhập/xuất, doanh thu, giá vốn, lãi gộp, chi phí vận hành và lãi ròng
   - xem forecast nhập hàng
 - thành phần chính:
   - bộ lọc tháng hoặc khoảng ngày
-  - summary cards
+  - summary cards (gồm thẻ `Chi phí vận hành` và `Lãi ròng`)
+  - khối ghi nhận & danh sách `Chi phí vận hành` (ship, bao bì, khác)
   - trend chart/list
   - forecast list
   - chi tiết hoạt động sản phẩm

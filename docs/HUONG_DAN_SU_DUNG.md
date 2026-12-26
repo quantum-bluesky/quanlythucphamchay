@@ -990,16 +990,21 @@ Nguyên tắc:
 - luôn backup trước khi restore
 - chỉ dùng file backup đúng của hệ thống này
 
-## 16. Tính năng vận hành bổ sung (v4.2.0 – v4.5.0)
+## 16. Tính năng vận hành bổ sung (v4.2.0 – v4.5.7)
 
-1. **Xuất nhanh đơn Biếu / Tặng (`0đ`)**:
-   - Khi tạo đơn xuất nhanh ở tài khoản đã đăng nhập, có thể đặt đơn giá `0đ` cho các dòng hàng biếu/tặng (hệ thống hỏi xác nhận trước khi lưu và giữ nguyên giá `0đ`, không tự điền lại giá niêm yết).
+1. **Xuất nhanh đơn Biếu / Tặng (`0đ`) (#191)**:
+   - Trong khối **Xử lý nhanh** ở màn **Tạo đơn xuất hàng**, có thể tick chọn **`Biếu/tặng 0đ`** cho từng dòng hàng (hoặc đặt đơn giá `0đ` ở tài khoản đã đăng nhập). Hệ thống hỏi xác nhận trước khi lưu và giữ nguyên giá `0đ`, không tự điền lại giá niêm yết.
 2. **Phiếu điều chỉnh tồn kho theo Loại phiếu & Ngày chứng từ**:
    - Ở màn **Tồn kho → Tạo phiếu điều chỉnh**, có thể chọn **Loại phiếu** (`Kiểm kê`, `Nhà dùng / Xuất nội bộ`, `Hao hụt / Hỏng`) và **Ngày chứng từ** (hỗ trợ nhập bù chứng từ ngày cũ).
-3. **Thanh toán từng phần & Tổng hợp công nợ**:
-   - Hỗ trợ ghi nhận số tiền thanh toán từng phần (`paid_amount`) cho đơn bán và phiếu nhập, cùng API tổng hợp công nợ phải thu theo Khách hàng / phải trả theo NCC (`/api/reports/debts`).
-4. **Sửa nhanh khách hàng, Bill gửi Zalo & Chi phí vận hành (Lãi ròng)**:
-   - Hỗ trợ sửa nhanh tên, SĐT, địa chỉ khách hàng (`PUT /api/customers/<id>`), xuất mẫu text hóa đơn gửi Zalo (`/api/orders/<id>/zalo-bill`), ghi nhận chi phí ship/bao bì (`/api/expenses`) và xem Lãi ròng (`/api/reports/net-profit`).
-5. **Cảnh báo HSD, Kiểm kê theo đợt & Đồng bộ đơn vị quy đổi**:
-   - Có API cảnh báo các lô sắp hết hạn/đã hết hạn (`/api/inventory/expiring-batches`), tạo phiếu kiểm kê nhiều món theo tồn thực tế (`/api/inventory/stocktake`), và đồng bộ `unit_conversions` cùng mảng `images` sạch khi import/export sản phẩm JSON.
+3. **Lọc nguồn đơn & Xuất Bill gửi Zalo (#187, #192)**:
+   - Màn **Quản lý đơn hàng** hiển thị badge nguồn `Online` / `Hệ thống` trên card và trong `Detail`, kèm bộ lọc `Tất cả nguồn / Đơn online / Đơn hệ thống`.
+   - Trên card đơn và trong `Detail` có nút **`Bill Zalo`** để xem trước mẫu hóa đơn text gọn gàng và copy nhanh gửi khách qua Zalo.
+4. **Tìm kiếm đa điều kiện, Thanh toán từng phần & Tổng hợp công nợ (#190, #193)**:
+   - Màn **Quản lý thanh toán** hỗ trợ lọc kết hợp theo từ khóa (mã phiếu, tên khách/NCC), trạng thái (`Chưa thanh toán / Đã thanh toán / Tất cả`), phương thức thanh toán và khoảng ngày (`Từ ngày` – `Đến ngày`).
+   - Hỗ trợ nhập số tiền **`Thanh toán từng phần`** (`paid_amount`) trực tiếp trong panel chi tiết và theo dõi khối **`Tổng hợp công nợ`** phải thu theo Khách hàng / phải trả theo NCC.
+5. **Chi phí vận hành & Báo cáo Lãi ròng (#194)**:
+   - Màn **Báo cáo** bổ sung khối **`Chi phí vận hành`** (ship, bao bì, điện nước/khác) để ghi nhận chi phí theo ngày và tự động tính **`Lãi ròng`** (`Lãi gộp - Chi phí vận hành`) trên thẻ tổng hợp.
+6. **Cảnh báo HSD, Kiểm kê theo lô & Đồng bộ đơn vị quy đổi (#195)**:
+   - Màn **Tồn kho** có khối **`Lô sắp hết hạn`** (lọc theo số ngày sắp hết hạn / đã hết hạn) và nút **`Kiểm kê lô`** cho phép nhập `Tồn thực tế` theo từng lô để hệ thống tự tính chênh lệch và lập phiếu kiểm kê.
+   - Đồng bộ `unit_conversions` cùng mảng `images` sạch khi import/export sản phẩm JSON.
 
