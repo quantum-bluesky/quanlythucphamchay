@@ -276,22 +276,21 @@ ordered -> cancelled
 - màn chính: `payments`
 - mục tiêu:
   - gom riêng các phiếu đã tới bước thu/chi tiền để user mới không phải rà lẫn trong toàn bộ list đơn và phiếu nhập
-  - cho cập nhật nhanh `ngày thanh toán`, `phương thức`, `ghi chú`
-- phạm vi phase hiện tại:
-  - mỗi phiếu chỉ có một trạng thái thanh toán `unpaid/paid`
-  - không có thanh toán nhiều lần
-  - không có thanh toán một phần
+  - cho cập nhật nhanh `ngày thanh toán`, `phương thức`, `ghi chú` và `số tiền thanh toán từng phần`
+- phạm vi hiện tại:
+  - hỗ trợ thanh toán đủ (`unpaid/paid`) và ghi nhận số tiền thanh toán từng phần (`paid_amount`) khi khách/NCC trả dần
+  - theo dõi bảng `Tổng hợp công nợ` phải thu theo Khách hàng và phải trả theo NCC
 - tab `Khách hàng`:
   - lấy các đơn `completed` hoặc `paid`
-  - phiếu `completed + payment_status=unpaid` hiện là `Chưa thanh toán`
+  - phiếu `completed + payment_status=unpaid` hiện là `Chưa thanh toán` (kèm số đã trả / còn nợ nếu có trả từng phần)
   - khi user bấm `Đánh dấu đã thanh toán`, hệ thống lưu `payment_status=paid`, `paid_at`, `payment_method`, `payment_note`
 - tab `Nhà cung cấp`:
   - lấy các phiếu nhập `received` hoặc `paid`
-  - phiếu `received` hiện là `Chưa thanh toán`
+  - phiếu `received` hiện là `Chưa thanh toán` (kèm số đã trả / còn nợ nếu có trả từng phần)
   - khi user bấm `Đánh dấu đã thanh toán`, hệ thống chuyển `status=paid` đồng thời lưu `paid_at`, `payment_method`, `payment_note`
 - cả 2 tab đều phải cho:
   - search theo mã phiếu và tên đối tượng
-  - filter `Chưa thanh toán / Đã thanh toán / Tất cả`
+  - filter kết hợp theo trạng thái (`Chưa thanh toán / Đã thanh toán / Tất cả`), phương thức thanh toán và khoảng ngày (`Từ ngày` – `Đến ngày`)
   - mở nhanh lại phiếu gốc ở màn `orders` hoặc `purchases`
 
 ## 5. Luồng xử lý nhập thiếu batch
@@ -470,6 +469,7 @@ ordered -> cancelled
   - doanh thu
   - giá vốn
   - lãi gộp
+  - chi phí vận hành (ship, bao bì, khác) và `lãi ròng` (`lãi gộp - chi phí vận hành`)
   - xu hướng tháng
   - forecast nhập hàng
 

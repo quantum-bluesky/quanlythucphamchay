@@ -534,3 +534,15 @@ API tra cứu audit chứng từ Phase B:
     - `period`
     - `summary`
     - `movements`
+
+## API vận hành & báo cáo bổ sung (v4.5.0 – v4.5.7)
+
+- `GET /api/orders/<id>/zalo-bill`: sinh mẫu text hóa đơn gửi khách qua Zalo
+- `PUT /api/customers/<id>`: sửa nhanh thông tin khách hàng
+- `POST /api/orders/<id>/partial-payment` & `POST /api/purchases/<id>/partial-payment`: ghi nhận thanh toán từng phần (`paid_amount`)
+- `GET /api/reports/debts`: tổng hợp công nợ phải thu theo Khách hàng và phải trả theo NCC
+- `GET /api/expenses` & `POST /api/expenses`: quản lý chi phí vận hành (ship, bao bì, khác)
+- `GET /api/reports/net-profit`: tính lãi ròng (`Lãi gộp - Chi phí vận hành`)
+- `GET /api/inventory/expiring-batches`: danh sách lô sắp hết hạn / đã hết hạn
+- `POST /api/inventory/stocktake`: kiểm kê nhiều lô theo tồn thực tế và tạo phiếu điều chỉnh
+
