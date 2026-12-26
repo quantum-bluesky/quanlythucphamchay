@@ -606,6 +606,11 @@ def main():
     # 15. fix-banh-khuc-lut
     subparsers.add_parser("fix-banh-khuc-lut", help="Cập nhật phiếu chờ nhập Bánh khúc lứt về 15 Cái x 6,000 đ")
 
+    # 16. deploy-staging
+    dep_parser = subparsers.add_parser("deploy-staging", help="Deploy hoặc kiểm tra trạng thái Staging qua API_DEPLOY_URL + DEPLOY_API_TOKEN")
+    dep_parser.add_argument("--site-id", default="qltp", help="Site ID trên server deploy (mặc định: qltp)")
+    dep_parser.add_argument("--mode", choices=["status", "stream"], default="stream", help="status (kiểm tra) hoặc stream (deploy)")
+
     args = parser.parse_args()
     if not args.action:
         parser.print_help()
