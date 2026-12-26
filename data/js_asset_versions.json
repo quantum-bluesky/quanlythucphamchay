@@ -1,9 +1,9 @@
 {
-  "app_version": "4.5.6",
+  "app_version": "4.5.7",
   "files": {
     "app.js": {
       "counter": 1,
-      "sha256": "768a43fad6f29e8147c7c66a9119399af0ab3cb73329d265025c6a5d83ca450a"
+      "sha256": "1677af56d3e1b0934b6d42589d7ce09d196301b7ba0bbfe697e85f50f4f2bca2"
     },
     "bootstrap.js": {
       "counter": 1,
@@ -11,7 +11,7 @@
     },
     "modules/app-state.js": {
       "counter": 1,
-      "sha256": "c6b06fcae100d8fd9695aa5b75ba609fc8a6c082f8f369cc0536475651005749"
+      "sha256": "8db64e6b386d010dc5d1f6efc4b6993bea1d62303dfb25d6ba0e8c7b510a9a4d"
     },
     "modules/controllers/bulk-orders-controller.js": {
       "counter": 1,
@@ -27,7 +27,7 @@
     },
     "modules/controllers/inventory-controller.js": {
       "counter": 1,
-      "sha256": "3aa7bc0fe467cd2599dd81bdc717e413d0f87fa3b95faad7c3c0674abb0f80d5"
+      "sha256": "8a3ab9f4441edf4e100611b9d8d5346f53c84ddef7c8676f9d1377b144906300"
     },
     "modules/controllers/payments-controller.js": {
       "counter": 1,
@@ -42,7 +42,7 @@
       "sha256": "485fd8c6698b48d71b37c60546ccb5ba713589810869e2352c545f9b444a4952"
     },
     "modules/controllers/reports-admin-controller.js": {
-      "counter": 2,
+      "counter": 1,
       "sha256": "4f92b1b75fdfea3cce92ef28dec7a039f34ff05a12175f15dd291fc4e4a5dd92"
     },
     "modules/controllers/sales-controller.js": {
@@ -51,7 +51,7 @@
     },
     "modules/dom.js": {
       "counter": 1,
-      "sha256": "a507be9f064089be37a58d801462892acd2b5eafcb02dcf94c92f2238cec762a"
+      "sha256": "0bd2c9b91bcd7ca1ac9f2df4218b0610baccad1ed427b0fdea210bd0837b4ea5"
     },
     "modules/domain-helpers/inventory-domain.js": {
       "counter": 1,
@@ -94,8 +94,8 @@
       "sha256": "0d9a12ad9f3a047981641724fa1017b290a5a72a2fee1b6649e35ef65b0cdef6"
     },
     "modules/ui/inventory-ui.js": {
-      "counter": 1,
-      "sha256": "5d20fb386b37d6acd631874b9df71ee0b6d738b3ce562f1f71e6981c1c4f04b1"
+      "counter": 2,
+      "sha256": "55439d5fa3945f1b708ab18df5739ba323f926aa0874c034e21fd1ac7fbf56d6"
     },
     "modules/ui/payments-ui.js": {
       "counter": 1,
@@ -110,7 +110,7 @@
       "sha256": "2ccfee9039a31fb81026c025c76bc2478c6230c5418ace78ab0a1e686f2b3304"
     },
     "modules/ui/reports-admin-ui.js": {
-      "counter": 3,
+      "counter": 1,
       "sha256": "5c09b316cd96e5f1706305b7cf9ba9cb9063173bc3043e169fd40b9cd9a1e2d9"
     },
     "modules/ui/sales-ui.js": {

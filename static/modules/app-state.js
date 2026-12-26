@@ -30,6 +30,10 @@ export const state = {
   reports: null,
   netProfitReport: null,
   expensesList: [],
+  expiringBatchesOpen: false,
+  expiringBatchesData: null,
+  stocktakeOpen: false,
+  stocktakeItems: [],
   adminLegacyAudit: null,
   adminLegacyAuditLoading: false,
   auditHistory: {

@@ -709,11 +709,86 @@ export function createInventoryUi(deps) {
     }).join("");
   }
 
+  function renderExpiringBatchesSection() {
+    if (!dom.expiringBatchesSection || !dom.expiringBatchesBody || !dom.expiringBatchesToggleButton) {
+      return;
+    }
+    const isOpen = Boolean(state.expiringBatchesOpen);
+    dom.expiringBatchesSection.classList.toggle("is-collapsed", !isOpen);
+    dom.expiringBatchesBody.hidden = !isOpen;
+    dom.expiringBatchesToggleButton.textContent = isOpen ? "Ẩn cảnh báo" : "Xem cảnh báo HSD";
+    if (!isOpen) {
+      dom.expiringBatchesBody.innerHTML = "";
+      return;
+    }
+    const data = state.expiringBatchesData || null;
+    if (!data) {
+      dom.expiringBatchesBody.innerHTML = '<div class="empty-state">Đang tải danh sách lô sắp hết hạn...</div>';
+      return;
+    }
+    const expired = Array.isArray(data.expired) ? data.expired : [];
+    const expiringSoon = Array.isArray(data.expiring_soon) ? data.expiring_soon : [];
+    const batches = [...expired, ...expiringSoon];
+    const summaryHtml = `
+      <div class="hero-stats report-summary-grid" style="margin-bottom: 10px;">
+        <article class="summary-card"><span>Đã hết hạn</span><strong>${escapeHtml(String(expired.length))}</strong></article>
+        <article class="summary-card"><span>Sắp hết hạn (≤ ${escapeHtml(String(data.within_days || 7))} ngày)</span><strong>${escapeHtml(String(expiringSoon.length))}</strong></article>
+        <article class="summary-card"><span>Tổng cảnh báo</span><strong>${escapeHtml(String(data.total_alerts ?? batches.length))}</strong></article>
+      </div>
+    `;
+    const listHtml = batches.length
+      ? `<div class="report-list">${batches.map((b) => {
+          const daysLeft = Number(b.days_until_expiry ?? b.days_left ?? 999);
+          return `
+          <article class="report-card">
+            <div class="report-card-head">
+              <strong>${escapeHtml(b.product_name || "")}</strong>
+              <span class="status-pill ${daysLeft <= 0 ? "cancelled" : "warning"}">${daysLeft <= 0 ? "Hết hạn" : `Còn ${escapeHtml(String(daysLeft))} ngày`}</span>
+            </div>
+            <div class="report-card-row">
+              <span>Lô ${escapeHtml(b.batch_code || "tự sinh")} • Còn ${escapeHtml(formatQuantity(b.remaining_quantity || 0))} ${escapeHtml(b.unit || "")}</span>
+              <span>HSD: ${escapeHtml(b.expiry_date || "")}</span>
+            </div>
+          </article>
+        `;
+        }).join("")}</div>`
+      : '<div class="empty-state">Không có lô nào hết hạn hoặc sắp hết hạn.</div>';
+    dom.expiringBatchesBody.innerHTML = summaryHtml + listHtml;
+  }
+
+  function renderStocktakeSection() {
+    if (!dom.stocktakeSection || !dom.stocktakeBody || !dom.stocktakeToggleButton) {
+      return;
+    }
+    const isOpen = Boolean(state.stocktakeOpen);
+    dom.stocktakeSection.classList.toggle("is-collapsed", !isOpen);
+    dom.stocktakeBody.hidden = !isOpen;
+    dom.stocktakeToggleButton.textContent = isOpen ? "Thu gọn" : "Mở kiểm kê";
+    if (!dom.stocktakeItemsList) return;
+    const items = Array.isArray(state.stocktakeItems) ? state.stocktakeItems : [];
+    dom.stocktakeItemsList.innerHTML = items.length
+      ? items.map((item, idx) => `
+          <article class="report-card">
+            <div class="report-card-head">
+              <strong>${escapeHtml(item.productName || "")}</strong>
+              <button type="button" class="danger-button compact-button" data-stocktake-remove-index="${idx}">Bỏ</button>
+            </div>
+            <div class="report-card-row">
+              <span>Hệ thống: ${escapeHtml(formatQuantity(item.currentStock || 0))} ${escapeHtml(item.unit || "")}</span>
+              <span>Thực tế: <strong>${escapeHtml(formatQuantity(item.actualQuantity || 0))} ${escapeHtml(item.unit || "")}</strong> (Chênh: ${Number(item.actualQuantity || 0) - Number(item.currentStock || 0) >= 0 ? "+" : ""}${escapeHtml(formatQuantity(Number(item.actualQuantity || 0) - Number(item.currentStock || 0)))})</span>
+            </div>
+          </article>
+        `).join("")
+      : '<div class="empty-state">Chưa có dòng kiểm kê nào.</div>';
+  }
+
   return {
     renderInventoryDirectEditAccess,
     renderSummary,
     renderProducts,
     renderTransactions,
     renderProductMovementScreen,
+    renderExpiringBatchesSection,
+    renderStocktakeSection,
   };
 }
