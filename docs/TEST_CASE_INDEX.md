@@ -242,6 +242,7 @@ Mục tiêu:
 | 183 | `UT-BASEUNIT-07` | `tests/test_change_base_unit.py` | `python -m unittest tests.test_change_base_unit.ChangeProductBaseUnitHTTPTests.test_http_change_base_unit_endpoint_and_permission` |
 | 184 | `IT-ORDER-01` | `tests/integration/cross-client-sync.spec.js` | `npx playwright test tests/integration/cross-client-sync.spec.js --grep IT-ORDER-01` |
 | 185 | `IT-ADM-EDIT-01` | `tests/integration/test-admin-edit.spec.js` | `node node_modules/@playwright/test/cli.js test tests/integration/test-admin-edit.spec.js --grep IT-ADM-EDIT-01` |
+| 186 | `IT-REL-450` | `tests/integration/release-v450-ops.spec.js` | `npx playwright test tests/integration/release-v450-ops.spec.js --reporter=line` |
 
 ## 3. Test factory Flask
 

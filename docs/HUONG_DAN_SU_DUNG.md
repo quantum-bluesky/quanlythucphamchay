@@ -988,3 +988,17 @@ Nguyên tắc:
 - `Restore DB` sẽ ghi đè toàn bộ dữ liệu hiện tại
 - luôn backup trước khi restore
 - chỉ dùng file backup đúng của hệ thống này
+
+## 16. Tính năng vận hành bổ sung (v4.2.0 – v4.5.0)
+
+1. **Xuất nhanh đơn Biếu / Tặng (`0đ`)**:
+   - Khi tạo đơn xuất nhanh ở tài khoản đã đăng nhập, có thể đặt đơn giá `0đ` cho các dòng hàng biếu/tặng (hệ thống hỏi xác nhận trước khi lưu và giữ nguyên giá `0đ`, không tự điền lại giá niêm yết).
+2. **Phiếu điều chỉnh tồn kho theo Loại phiếu & Ngày chứng từ**:
+   - Ở màn **Tồn kho → Tạo phiếu điều chỉnh**, có thể chọn **Loại phiếu** (`Kiểm kê`, `Nhà dùng / Xuất nội bộ`, `Hao hụt / Hỏng`) và **Ngày chứng từ** (hỗ trợ nhập bù chứng từ ngày cũ).
+3. **Thanh toán từng phần & Tổng hợp công nợ**:
+   - Hỗ trợ ghi nhận số tiền thanh toán từng phần (`paid_amount`) cho đơn bán và phiếu nhập, cùng API tổng hợp công nợ phải thu theo Khách hàng / phải trả theo NCC (`/api/reports/debts`).
+4. **Sửa nhanh khách hàng, Bill gửi Zalo & Chi phí vận hành (Lãi ròng)**:
+   - Hỗ trợ sửa nhanh tên, SĐT, địa chỉ khách hàng (`PUT /api/customers/<id>`), xuất mẫu text hóa đơn gửi Zalo (`/api/orders/<id>/zalo-bill`), ghi nhận chi phí ship/bao bì (`/api/expenses`) và xem Lãi ròng (`/api/reports/net-profit`).
+5. **Cảnh báo HSD, Kiểm kê theo đợt & Đồng bộ đơn vị quy đổi**:
+   - Có API cảnh báo các lô sắp hết hạn/đã hết hạn (`/api/inventory/expiring-batches`), tạo phiếu kiểm kê nhiều món theo tồn thực tế (`/api/inventory/stocktake`), và đồng bộ `unit_conversions` cùng mảng `images` sạch khi import/export sản phẩm JSON.
+

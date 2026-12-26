@@ -4976,7 +4976,7 @@ class InventoryStore:
     def _get_cart_document(self, connection: sqlite3.Connection, cart_id: str) -> dict:
         row = connection.execute(
             """
-            SELECT id, customer_id, customer_name, created_mode, status, payment_status, payment_method, payment_note,
+            SELECT id, customer_id, customer_name, created_mode, status, payment_status, paid_amount, payment_method, payment_note,
                    note, discount_amount, ship_address, created_at, updated_at,
                    committed_at, completed_at, cancelled_at, paid_at, order_code
             FROM carts
@@ -5004,6 +5004,8 @@ class InventoryStore:
             "created_mode": self._normalize_document_created_mode(row["created_mode"] or "normal"),
             "status": row["status"] or "draft",
             "paymentStatus": row["payment_status"] or "unpaid",
+            "paidAmount": round(float(row["paid_amount"] or 0), 2),
+            "paid_amount": round(float(row["paid_amount"] or 0), 2),
             "paymentMethod": row["payment_method"] or "",
             "payment_method": row["payment_method"] or "",
             "paymentNote": row["payment_note"] or "",

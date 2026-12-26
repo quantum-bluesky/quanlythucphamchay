@@ -729,3 +729,9 @@ Chạy `npm run test:integration -- tests/integration/unit-quantity-roundtrip.sp
 - `UT-AUTH-18`: API đọc/sửa cấu hình mail chỉ cho Master Admin gọi, giữ password khi trường nhập trống, cho phép cập nhật password nhưng không trả password; mock SMTP để không gửi email thật.
 - `ACC-ADM-04`: test UI trong `tests/integration/admin.spec.js` mock API để xác nhận cấu hình được tải lên form, môi trường tải được báo, nút tải lại nạp lại cấu hình, password được che, lưu cấu hình, confirm, kết quả và thông tin SMTP/người nhận/thời điểm hiển thị; không gửi email thật.
 
+### Suite Release Verification v4.5.0 (`IT-REL-450`)
+
+- `tests/integration/release-v450-ops.spec.js`: kiểm tra gói gọn flow vận hành Issues #186–#189 (`v4.2.0`–`v4.5.0`) trên UI + API (tab tồn kho/cảnh báo hạn/kiểm kê, công nợ partial payment, cập nhật khách hàng, Zalo bill, chi phí vận hành + lãi ròng, đồng bộ đơn vị phụ).
+- Chạy: `npx playwright test tests/integration/release-v450-ops.spec.js --reporter=line`
+- Verify trên Staging: `python scripts/verify_staging_release_v450.py`
+

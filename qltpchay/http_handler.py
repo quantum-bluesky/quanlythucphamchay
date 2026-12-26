@@ -828,6 +828,56 @@ def create_handler(store, admin_sessions, system_config: dict | None = None):
                         )
                     return
 
+            if route == "/api/reports/debts":
+                if not self._require_authenticated_session():
+                    return
+                self._send_json(HTTPStatus.OK, store.get_debt_summary())
+                return
+
+            if route == "/api/expenses":
+                if not self._require_authenticated_session():
+                    return
+                query = parse_qs(parsed.query)
+                self._send_json(HTTPStatus.OK, {
+                    "expenses": store.list_operating_expenses(
+                        date_from=str(query.get("date_from", [""])[0]),
+                        date_to=str(query.get("date_to", [""])[0]),
+                    )
+                })
+                return
+
+            if route == "/api/reports/net-profit":
+                if not self._require_authenticated_session():
+                    return
+                query = parse_qs(parsed.query)
+                self._send_json(HTTPStatus.OK, store.get_net_profit_summary(
+                    date_from=str(query.get("date_from", [""])[0]),
+                    date_to=str(query.get("date_to", [""])[0]),
+                ))
+                return
+
+            zalo_bill_match = re.fullmatch(r"/api/orders/([^/]+)/zalo-bill", route)
+            if zalo_bill_match:
+                if not self._require_authenticated_session():
+                    return
+                try:
+                    self._send_json(HTTPStatus.OK, store.format_zalo_bill(zalo_bill_match.group(1)))
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": str(exc)})
+                return
+
+            if route == "/api/inventory/expiring-batches":
+                if not self._require_authenticated_session():
+                    return
+                query = parse_qs(parsed.query)
+                try:
+                    within_days = int(query.get("within_days", ["7"])[0])
+                except ValueError:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Tham số within_days không hợp lệ."})
+                    return
+                self._send_json(HTTPStatus.OK, store.get_expiring_batches(within_days=within_days))
+                return
+
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "Không tìm thấy tài nguyên."})
 
         def do_POST(self) -> None:
@@ -1967,6 +2017,7 @@ def create_handler(store, admin_sessions, system_config: dict | None = None):
                         payload.get("purchase_id", ""),
                         discount_amount=payload.get("discount_amount"),
                         paid_at=payload.get("paid_at"),
+                        paid_amount=payload.get("paid_amount"),
                         payment_method=payload.get("payment_method", ""),
                         payment_note=payload.get("payment_note", ""),
                         actor_username=self._get_current_username() or "",
@@ -2001,6 +2052,7 @@ def create_handler(store, admin_sessions, system_config: dict | None = None):
                         payload.get("cart_id", ""),
                         payment_status=payload.get("payment_status", "paid"),
                         paid_at=payload.get("paid_at"),
+                        paid_amount=payload.get("paid_amount"),
                         payment_method=payload.get("payment_method", ""),
                         payment_note=payload.get("payment_note", ""),
                         actor_username=self._get_current_username() or "",
@@ -2015,6 +2067,31 @@ def create_handler(store, admin_sessions, system_config: dict | None = None):
                             "summary": store.get_summary(),
                         },
                     )
+                    return
+
+                if route == "/api/expenses":
+                    expense = store.create_operating_expense(
+                        category=payload.get("category", "ship"),
+                        amount=payload.get("amount", 0),
+                        expense_date=payload.get("expense_date", ""),
+                        note=payload.get("note", ""),
+                        related_order_code=payload.get("related_order_code", ""),
+                        actor=self._get_current_actor_name(),
+                    )
+                    self._send_json(HTTPStatus.CREATED, {"message": "Đã ghi nhận chi phí.", "expense": expense})
+                    return
+
+                if route == "/api/inventory/stocktake":
+                    if not self._require_inventory_adjust_permission():
+                        return
+                    result = store.create_batch_stocktake_receipt(
+                        items=payload.get("items", []),
+                        reason=payload.get("reason", "Kiểm kê kho theo đợt"),
+                        actor=self._get_current_actor_name(),
+                        document_date=payload.get("document_date", ""),
+                        note=payload.get("note", ""),
+                    )
+                    self._send_json(HTTPStatus.CREATED, {**result, "summary": store.get_summary()})
                     return
 
                 if route == "/api/purchases/received-item-expiry":
@@ -2300,6 +2377,23 @@ def create_handler(store, admin_sessions, system_config: dict | None = None):
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
                 return
 
+            cust_match = re.fullmatch(r"/api/customers/([^/]+)$", route)
+            if cust_match:
+                try:
+                    payload = self._read_json_body()
+                    result = store.update_customer(
+                        cust_match.group(1),
+                        name=payload.get("name"),
+                        phone=payload.get("phone"),
+                        address=payload.get("address"),
+                        zalo_url=payload.get("zalo_url") if "zalo_url" in payload else payload.get("zaloUrl"),
+                        actor=self._get_current_actor_name(),
+                    )
+                    self._send_json(HTTPStatus.OK, result)
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
+
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "Không tìm thấy API."})
 
         def do_DELETE(self) -> None:
@@ -2374,6 +2468,15 @@ def create_handler(store, admin_sessions, system_config: dict | None = None):
                             "summary": store.get_summary(),
                         },
                     )
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
+
+            exp_match = re.fullmatch(r"/api/expenses/([^/]+)$", route)
+            if exp_match:
+                try:
+                    result = store.delete_operating_expense(exp_match.group(1), actor=self._get_current_actor_name())
+                    self._send_json(HTTPStatus.OK, result)
                 except ValueError as exc:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
                 return

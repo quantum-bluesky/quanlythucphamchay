@@ -150,3 +150,53 @@ sudo systemctl restart qltp.service
 ```
 
 Khi đã xử lý xong, bỏ `APP_HTTP_BACKEND=legacy` để quay lại Flask/Waitress mặc định, rồi reload và restart service.
+
+## 5. Thiết lập Auto-Deploy & Remote Ops cho môi trường bất kỳ
+
+Để Agent hoặc công cụ `scripts/remote_ops.py` có thể kiểm tra, vận hành dữ liệu và tự động deploy/restart trên một môi trường bất kỳ (Staging, Test, Pre-prod, Production), cần cấu hình 4 thành phần sau:
+
+### 5.1. Biến môi trường (`Environment variables`)
+
+Trong cấu hình môi trường của Agent/CI (ví dụ Antigravity **Settings → Environments → Environment variables** hoặc GitHub Environment):
+
+| Biến môi trường | Mục đích | Ghi chú |
+|---|---|---|
+| `STAGING_APP_URL` | URL web app Staging (có `/` ở cuối) | Môi trường mặc định khi chạy `remote_ops.py` |
+| `STAGING_ADMIN_USER` | Tài khoản Master Admin Staging | |
+| `STAGING_ADMIN_PASSWORD` | Mật khẩu Master Admin Staging | |
+| `PROD_APP_URL` | URL web app Production (có `/` ở cuối) | Chỉ dùng khi truyền `--env prod` hoặc `REMOTE_ENV=prod` |
+| `PROD_ADMIN_USER` | Tài khoản Master Admin Production | |
+| `PROD_ADMIN_PASSWORD` | Mật khẩu Master Admin Production | |
+| `API_DEPLOY_URL` | URL gốc của server deploy (ví dụ `https://<domain>/dpl/`) | Dùng cho `deploy-staging` |
+
+### 5.2. Network Secrets & Quyền mạng (`Network Permissions`)
+
+- Trong **Network secrets**: thêm `DEPLOY_API_TOKEN` (Bearer token để proxy tự chèn vào header `Authorization` khi gọi `API_DEPLOY_URL`, không lộ token thô vào workspace).
+- Trong **Permissions → Network Permissions → Read URLs**: mở quyền (`Allow`) cho domain của Staging, Production và `API_DEPLOY_URL`.
+
+### 5.3. Cấu hình trên máy chủ Debian & `sites.json`
+
+1. Cấp quyền `NOPASSWD` cho user deploy (ví dụ `quan`) chỉ với lệnh restart/status của service ứng dụng:
+
+```bash
+echo 'quan ALL=(ALL) NOPASSWD: /bin/systemctl restart qltp, /usr/bin/systemctl restart qltp, /bin/systemctl status qltp, /usr/bin/systemctl status qltp, /bin/systemctl is-active qltp, /usr/bin/systemctl is-active qltp' | sudo tee /etc/sudoers.d/qltp-deploy
+sudo chmod 0440 /etc/sudoers.d/qltp-deploy
+sudo visudo -cf /etc/sudoers.d/qltp-deploy
+```
+
+2. Trong `sites.json` của server deploy (`/dpl/`), khai báo entry tương ứng với `site_id` (ví dụ `qltp` cho Staging) trỏ tới thư mục app và chạy `./update_qltp.sh dev qltp` (hoặc `bash scripts/update_qltp.sh <branch> <service>`).
+
+### 5.4. Lệnh vận hành chuẩn
+
+```bash
+# Kiểm tra kết nối Staging (mặc định)
+python scripts/remote_ops.py status
+
+# Kiểm tra kết nối Production (chỉ khi chỉ định rõ)
+python scripts/remote_ops.py --env prod status
+
+# Kiểm tra trạng thái deploy & deploy Staging theo site_id
+python scripts/remote_ops.py deploy-staging --site-id qltp --mode status
+python scripts/remote_ops.py deploy-staging --site-id qltp --mode stream
+```
+

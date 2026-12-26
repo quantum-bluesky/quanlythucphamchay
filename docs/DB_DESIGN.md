@@ -618,3 +618,14 @@ User thường có thể có permission `inventory_adjust_manage`; quyền này 
 - giữ `transactions` làm ledger trung tâm
 - cân nhắc tách bảng quan hệ cho `carts`, `purchases`, `customers`, `suppliers`
 - cân nhắc tách bảng receipt riêng cho adjustment/return nếu cần lọc báo cáo và đối soát sâu hơn
+
+## 17. Bổ sung Schema v4.3.0 – v4.5.0 (Issues #187 – #189)
+
+- **`carts.paid_amount`** (`REAL NOT NULL DEFAULT 0`): lưu số tiền khách đã thanh toán tích lũy cho đơn xuất; hỗ trợ `payment_status = 'partial'` khi `0 < paid_amount < total`.
+- **`purchases.paid_amount`** (`REAL NOT NULL DEFAULT 0`): lưu số tiền đã trả NCC cho phiếu nhập; giữ `status = 'received'` đến khi thanh toán đủ thì chuyển `paid`.
+- **Bảng `operating_expenses`**:
+  - `id` (`TEXT PRIMARY KEY`), `category` (`ship` | `packaging` | `other`), `amount` (`REAL`), `expense_date` (`TEXT YYYY-MM-DD`), `note` (`TEXT`), `related_order_code` (`TEXT`), `actor` (`TEXT`), `created_at` (`TEXT`).
+  - Index `idx_operating_expenses_date` trên `(expense_date DESC, created_at DESC)`.
+- **Cập nhật `inventory_receipts.source_type` cho điều chỉnh tồn**:
+  - Giữ nguyên `receipt_type = 'inventory_adjustment'` (tương thích CHECK constraint cũ), phân loại chi tiết qua `source_type` (`inventory_adjustment` prefix `DC-`, `internal_use` prefix `ND-`, `spoilage` prefix `HH-`) và hỗ trợ truyền `document_date`.
+

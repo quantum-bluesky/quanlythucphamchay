@@ -140,3 +140,22 @@ Tài liệu này gom các API hiện có trong backend để tra cứu nhanh khi
 - Những endpoint trả file tải xuống gồm `backup`, `export`.
 - Endpoint public Zalo có luồng redirect/callback riêng, không nên gọi như API JSON thuần.
 - Nếu cần chi tiết payload sâu hơn cho một endpoint cụ thể, đọc thêm `qltpchay/http_handler.py` và các hàm tương ứng trong `qltpchay/store.py`.
+
+## Bổ sung v4.2.0 – v4.5.0 (Issues #186 – #189)
+
+| Method | Endpoint | Mục đích | Query / Body | Ghi chú |
+|---|---|---|---|---|
+| `POST` | `/api/orders/quick-create` | Xuất nhanh (hỗ trợ biếu/tặng `0đ`) | Bổ sung `allow_zero_price`, `is_gift` trên dòng hàng | Yêu cầu session đăng nhập khi `allow_zero_price=true`; public order vẫn dùng giá niêm yết. |
+| `POST` | `/api/adjustments/inventory` | Phiếu điều chỉnh tồn kho | Bổ sung `document_date` (`YYYY-MM-DD`), `adjustment_type` (`inventory_adjustment` \| `internal_use` \| `spoilage`) | Sinh prefix `DC-` / `ND-` / `HH-`. |
+| `POST` | `/api/carts/payment` | Thanh toán đơn xuất (hỗ trợ từng phần) | Bổ sung `paid_amount`, `payment_status: "partial" \| "paid"` | Tự tính `paid_amount` tích lũy và chuyển `paid` khi đủ tổng đơn. |
+| `POST` | `/api/purchases/payment` | Thanh toán phiếu nhập (hỗ trợ từng phần) | Bổ sung `paid_amount` | Giữ `received` khi trả một phần, chuyển `paid` khi trả đủ. |
+| `PUT` | `/api/customers/{id}` | Sửa nhanh thông tin khách hàng | Body: `name`, `phone`, `address`, `zalo_url` | Yêu cầu đăng nhập; cập nhật bảng `customers` và cache. |
+| `GET` | `/api/reports/debts` | Tổng hợp công nợ theo Khách hàng & NCC | - | Trả `customer_debts`, `supplier_debts`, `total_receivable`, `total_payable`. |
+| `GET` / `POST` | `/api/expenses` | Danh sách / Tạo chi phí vận hành | Query `date_from`, `date_to`; Body `category` (`ship` \| `packaging` \| `other`), `amount`, `expense_date`, `note`, `related_order_code` | Lưu vào bảng `operating_expenses`. |
+| `DELETE` | `/api/expenses/{id}` | Xóa khoản chi phí vận hành | - | Ghi audit log. |
+| `GET` | `/api/reports/net-profit` | Báo cáo Lãi ròng | Query: `date_from`, `date_to` | Tính `net_profit = gross_profit - total_expenses`. |
+| `GET` | `/api/orders/{cart_id}/zalo-bill` | Lấy mẫu text hóa đơn gửi Zalo | - | Trả `bill_text` gồm chi tiết món, giảm giá, đã trả/còn lại. |
+| `GET` | `/api/inventory/expiring-batches` | Cảnh báo lô sắp hết hạn / đã hết hạn | Query: `within_days` (mặc định `7`) | Trả `expired`, `expiring_soon`, `total_alerts`. |
+| `POST` | `/api/inventory/stocktake` | Phiếu kiểm kê kho theo đợt | Body: `items` (`[{product_id, actual_quantity}]`), `reason`, `document_date`, `note` | Tự tính `quantity_delta` và tạo phiếu cân bằng kho. |
+| `POST` | `/api/admin/import/products` | Import master sản phẩm | Hỗ trợ `images` dạng JSON `list` và đồng bộ `unit_conversions` | Tương thích ngược cả chuỗi Python list lẫn JSON array. |
+
