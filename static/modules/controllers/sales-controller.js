@@ -1420,6 +1420,14 @@ export function registerSalesControllerEvents(contract) {
       actions.copyCartText(cart.id);
       return;
     }
+    if (action === "zalo-bill") {
+      try {
+        await actions.copyOrderZaloBill(cart.id);
+      } catch (error) {
+        actions.showToast(error.message, true);
+      }
+      return;
+    }
     if (action === "admin-edit") {
       const reason = window.prompt("Lý do Master Admin sửa đơn đã khóa (bắt buộc):");
       if (!reason || !reason.trim()) return;
@@ -1681,6 +1689,14 @@ export function registerSalesControllerEvents(contract) {
     }
     if (action === "copy-text") {
       actions.copyCartText(cart.id);
+      return;
+    }
+    if (action === "zalo-bill") {
+      try {
+        await actions.copyOrderZaloBill(cart.id);
+      } catch (error) {
+        actions.showToast(error.message, true);
+      }
       return;
     }
     if (action === "admin-edit") {

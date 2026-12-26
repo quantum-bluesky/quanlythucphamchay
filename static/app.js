@@ -6659,6 +6659,16 @@ function copyCartText(cartId) {
   copyTextToClipboard(text, "Đã copy nội dung phiếu xuất dạng text.");
 }
 
+async function copyOrderZaloBill(cartId) {
+  const data = await apiRequest(`/api/orders/${encodeURIComponent(cartId)}/zalo-bill`);
+  const billText = String(data?.bill_text || "").trim();
+  if (!billText) {
+    showToast("Không có nội dung bill Zalo.", true);
+    return;
+  }
+  await copyTextToClipboard(billText, "Đã copy mẫu Bill Zalo.");
+}
+
 function copyPurchaseText(purchaseId) {
   const purchase = state.purchases.find((entry) => String(entry.id) === String(purchaseId));
   if (!purchase) {
@@ -7516,6 +7526,7 @@ registerSalesControllerEvents({
     checkoutActiveCart,
     printCart,
     copyCartText,
+    copyOrderZaloBill,
     openCartAuditHistory,
     updateProductSalePrice,
     createQuickSaleDocument,

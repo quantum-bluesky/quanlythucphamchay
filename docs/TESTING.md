@@ -750,3 +750,8 @@ Chạy `npm run test:integration -- tests/integration/unit-quantity-roundtrip.sp
 - `tests/integration/quick-sale-gift-zero.spec.js`: kiểm tra checkbox `Biếu/tặng 0đ` trong Xử lý nhanh xuất hàng tự đặt giá = `0`, gắn nhãn `Biếu 0đ` và lưu đơn `0đ` thành công.
 - Chạy: `npx playwright test tests/integration/quick-sale-gift-zero.spec.js --reporter=line`
 
+### UI Nút Bill Zalo (`IT-ORD-11`)
+
+- `tests/integration/order-zalo-bill.spec.js`: kiểm tra nút `Bill Zalo` trên thẻ đơn hàng và panel Detail gọi `GET /api/orders/<id>/zalo-bill` và copy mẫu bill thành công.
+- Chạy: `npx playwright test tests/integration/order-zalo-bill.spec.js --reporter=line`
+

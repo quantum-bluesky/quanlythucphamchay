@@ -392,7 +392,7 @@ export function createSalesUi(deps) {
       ${renderCartCostWarning(selectedCart)}
       <div class="detail-panel-actions">
         ${allowOpen ? `<button type="button" class="ghost-button compact-button" data-order-detail-action="open" data-cart-id="${selectedCart.id}">${mobileQuery.matches ? "Mở" : "Tiếp tục xử lý"}</button>` : ""}
-        ${allowPrint ? `<button type="button" class="ghost-button compact-button" data-order-detail-action="print" data-cart-id="${selectedCart.id}">In</button><button type="button" class="ghost-button compact-button" data-order-detail-action="copy-text" data-cart-id="${selectedCart.id}">Copy</button>` : ""}
+        ${allowPrint ? `<button type="button" class="ghost-button compact-button" data-order-detail-action="print" data-cart-id="${selectedCart.id}">In</button><button type="button" class="ghost-button compact-button" data-order-detail-action="copy-text" data-cart-id="${selectedCart.id}">Copy</button><button type="button" class="ghost-button compact-button" data-order-detail-action="zalo-bill" data-cart-id="${selectedCart.id}">Bill Zalo</button>` : ""}
         <button type="button" class="ghost-button compact-button" data-order-detail-action="history" data-cart-id="${selectedCart.id}">Lịch sử</button>
         ${allowRepeat ? `<button type="button" class="ghost-button compact-button" data-order-detail-action="repeat" data-cart-id="${selectedCart.id}">Xuất lại</button>` : ""}
         ${selectedCart.status === "draft" ? `<button type="button" class="secondary-button compact-button" data-order-detail-action="commit" data-cart-id="${selectedCart.id}">Chốt đơn</button>` : ""}
@@ -911,7 +911,7 @@ export function createSalesUi(deps) {
             ${allowOpen
               ? `<button type="button" class="ghost-button compact-button" data-cart-list-action="open" data-queue-action="open" data-cart-id="${cart.id}">${compact ? "Mở" : "Tiếp tục xử lý"}</button>`
               : ""}
-            ${allowListPrint ? `<button type="button" class="ghost-button compact-button" data-cart-list-action="print" data-queue-action="print" data-cart-id="${cart.id}">In</button><button type="button" class="ghost-button compact-button" data-cart-list-action="copy-text" data-queue-action="copy-text" data-cart-id="${cart.id}">Copy</button>` : ""}
+            ${allowListPrint ? `<button type="button" class="ghost-button compact-button" data-cart-list-action="print" data-queue-action="print" data-cart-id="${cart.id}">In</button><button type="button" class="ghost-button compact-button" data-cart-list-action="copy-text" data-queue-action="copy-text" data-cart-id="${cart.id}">Copy</button><button type="button" class="ghost-button compact-button" data-cart-list-action="zalo-bill" data-queue-action="zalo-bill" data-cart-id="${cart.id}">Bill Zalo</button>` : ""}
             <button type="button" class="ghost-button compact-button" data-queue-action="toggle-detail" data-cart-id="${cart.id}">${detailButtonLabel}</button>
             ${showExpandedCardActions && allowRepeat ? `<button type="button" class="ghost-button compact-button" data-cart-list-action="repeat" data-queue-action="repeat" data-cart-id="${cart.id}">Xuất lại</button>` : ""}
             ${showExpandedCardActions && cart.status === "completed" && cart.paymentStatus !== "paid" ? `<button type="button" class="ghost-button compact-button" data-cart-list-action="paid" data-queue-action="mark-paid" data-cart-id="${cart.id}">Đã thanh toán</button>` : ""}
