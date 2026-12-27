@@ -20,6 +20,8 @@ import {
   productMovementMeta,
   productMovementList,
   productMovementCreateReceiptButton,
+  inventoryTabBar,
+  inventoryListPanel,
   expiringBatchesSection,
   expiringBatchesToggleButton,
   expiringBatchesBody,
@@ -863,9 +865,13 @@ function focusInventoryHistorySection() {
 }
 
 function focusInventoryReceiptSection() {
+  state.inventoryTab = "adjustment";
+  state.inventoryReceiptDraft.collapsed = false;
   if (state.activeMenu !== "inventory") {
     switchMenu("inventory");
   }
+  getInventoryUi().renderInventoryTabs();
+  renderInventoryReceiptSection();
   scheduleScrollToTarget(inventoryReceiptSection);
 }
 
@@ -954,6 +960,8 @@ function getInventoryUi() {
         productMovementMeta,
         productMovementList,
         productMovementCreateReceiptButton,
+        inventoryTabBar,
+        inventoryListPanel,
         expiringBatchesSection,
         expiringBatchesToggleButton,
         expiringBatchesBody,
@@ -6298,11 +6306,14 @@ function renderAll() {
   renderAppVersion();
   renderProcurementLockAlerts();
   renderInventoryDirectEditAccess();
+  getInventoryUi().renderInventoryTabs();
   renderSummary(state.summary);
   renderProductOptions();
   renderCustomerOptions();
   renderSupplierOptions();
   renderInventoryReceiptSection();
+  getInventoryUi().renderExpiringBatchesSection();
+  getInventoryUi().renderStocktakeSection();
   renderProducts();
   renderProductManageList();
   renderProductHistory();
@@ -7485,6 +7496,7 @@ registerInventoryControllerEvents({
     inventoryReceiptItems,
     inventoryReceiptClearButton,
     inventoryReceiptSubmitButton,
+    inventoryTabBar,
     expiringBatchesToggleButton,
     stocktakeToggleButton,
     stocktakeProductInput,
@@ -7531,6 +7543,7 @@ registerInventoryControllerEvents({
     renderProducts,
     renderTransactions,
     renderProductMovementScreen,
+    renderInventoryTabs: () => getInventoryUi().renderInventoryTabs(),
     renderExpiringBatchesSection: () => getInventoryUi().renderExpiringBatchesSection(),
     renderStocktakeSection: () => getInventoryUi().renderStocktakeSection(),
     renderCartQueue,

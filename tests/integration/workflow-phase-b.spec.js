@@ -109,7 +109,7 @@ test("IT-PHB-01 inventory adjustment receipt UI creates stock adjustment from in
 
     await openHomeWithLogin(page, request, autoLoginAdmin);
     await switchMenu(page, "inventory");
-    await page.locator("#inventoryReceiptToggleButton").click();
+    await page.locator('[data-inventory-tab="adjustment"]').click();
     await expect(page.locator("#inventoryReceiptWrap")).toBeVisible();
     await page.locator("#inventoryReceiptProductInput").fill(product.name);
     await page.locator("#inventoryReceiptDeltaInput").fill("1");

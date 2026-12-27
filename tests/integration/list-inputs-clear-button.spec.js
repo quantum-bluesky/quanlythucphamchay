@@ -77,11 +77,8 @@ test.describe("Issue 174: List inputs quick clear button", () => {
     await expect(productInput).toHaveValue("");
     await expect(productClearBtn).toBeHidden();
 
-    // 5. Màn Tồn kho: inventoryReceiptProductInput (mở collapse phiếu điều chỉnh tồn)
-    const toggleReceiptBtn = page.locator("#inventoryReceiptToggleButton");
-    if (await toggleReceiptBtn.isVisible()) {
-      await toggleReceiptBtn.click();
-    }
+    // 5. Màn Tồn kho: chuyển tab Điều chỉnh tồn để mở inventoryReceiptProductInput
+    await page.locator('[data-inventory-tab="adjustment"]').click();
     const receiptProductInput = page.locator("#inventoryReceiptProductInput");
     await expect(receiptProductInput).toBeVisible();
 
