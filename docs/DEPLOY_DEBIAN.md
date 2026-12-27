@@ -186,6 +186,8 @@ sudo visudo -cf /etc/sudoers.d/qltp-deploy
 
 2. Trong `sites.json` của server deploy (`/dpl/`), khai báo entry tương ứng với `site_id` (ví dụ `qltp` cho Staging) trỏ tới thư mục app và chạy `./update_qltp.sh dev qltp` (hoặc `bash scripts/update_qltp.sh <branch> <service>`).
 
+Mỗi lần script deploy chạy, nếu tiến trình deploy hoặc service có `APP_ENV=production`, script sẽ đọc `data/system_config.json` và đồng bộ riêng trường `version` sang `data/system_config.production.json` trước khi restart. Các trường cấu hình production khác được giữ nguyên. Khi version production được cập nhật, service vẫn restart dù commit source không đổi.
+
 ### 5.4. Lệnh vận hành chuẩn
 
 ```bash
