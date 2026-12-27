@@ -11,7 +11,7 @@ case "$app" in
     ;;
 
   qltp)
-    APP_DIR="/home/quannd/QuanLyThucPham"
+    APP_DIR="/home/quan/quanlythucphamchay"
     SERVICE="qltp"
     ;;
 
