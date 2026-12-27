@@ -3,20 +3,19 @@
 branch=$1
 app=$2
 SYNCED_PRODUCTION_VERSION=0
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+APP_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 
 case "$app" in
   qltp_test)
-    APP_DIR="/home/quannd/QuanLyThucPham_Test"
     SERVICE="qltp_test"
     ;;
 
   qltp)
-    APP_DIR="/home/quan/quanlythucphamchay"
     SERVICE="qltp"
     ;;
 
   qltpchay)
-    APP_DIR="/home/quannd/QuanLyDoChay"
     SERVICE="qltpchay"
     ;;
 
