@@ -43,8 +43,9 @@ python -m py_compile app.py
   - Kiểm tra Staging: `python scripts/remote_ops.py status`
   - Kiểm tra Production: `python scripts/remote_ops.py --env prod status`
   - Kiểm tra trạng thái deploy Staging: `python scripts/remote_ops.py deploy-staging --site-id qltp --mode status`
-  - Deploy code mới trên `dev` lên Staging: `python scripts/remote_ops.py deploy-staging --site-id qltp --mode stream`
+  - Deploy code mới trên `dev` (hoặc branch bất kỳ) lên Staging:
+    `python scripts/remote_ops.py deploy-staging --site-id qltp --mode stream [--branch <branch>] [--service <service>] [--force]`
+    (ví dụ: `--branch codex/pha2_Manager_Operations_Portal_clean --service qltp --force` để ép reset/deploy nhánh chỉ định và đồng bộ `version` sang `data/system_config.production.json`).
 - **Đồng bộ `data/system_config.production.json` khi deploy**:
-  - Do `version` và config runtime ở Staging/Production (`APP_ENV=production`) được đọc từ `data/system_config.production.json` trên server đích, khi deploy cần đồng bộ `version` (và các config mới nếu có) trong `data/system_config.production.json` trên server tương ứng với `data/system_config.json`, nhưng **tuyệt đối không đưa `data/system_config.production.json` vào git** (đã ignore bởi `data/*` trong `.gitignore`).
-  - Lưu ý: từ môi trường VM của Agent, API `deploy-staging` chỉ thực hiện `git pull` & restart service `qltp`; nếu server Staging bật `APP_ENV=production`, cần đảm bảo script deploy hoặc thao tác trên server đồng bộ trường `version` của `data/system_config.production.json`.
+  - Do `version` và config runtime ở Staging/Production (`APP_ENV=production`) được đọc từ `data/system_config.production.json` trên server đích, `scripts/update_qltp.sh` tự động đồng bộ trường `version` từ `data/system_config.json` sang `data/system_config.production.json` khi deploy; **tuyệt đối không đưa `data/system_config.production.json` vào git** (đã ignore bởi `data/*` trong `.gitignore`).
 - **Bảo mật**: tuyệt đối không in/log giá trị mật khẩu, token hoặc URL nhạy cảm ra console hay commit vào git.

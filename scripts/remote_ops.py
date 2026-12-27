@@ -610,6 +610,9 @@ def main():
     dep_parser = subparsers.add_parser("deploy-staging", help="Deploy hoặc kiểm tra trạng thái Staging qua API_DEPLOY_URL + DEPLOY_API_TOKEN")
     dep_parser.add_argument("--site-id", default="qltp", help="Site ID trên server deploy (mặc định: qltp)")
     dep_parser.add_argument("--mode", choices=["status", "stream"], default="stream", help="status (kiểm tra) hoặc stream (deploy)")
+    dep_parser.add_argument("--branch", default="", help="Nhánh git cần deploy (tùy chọn, vd: dev hoặc codex/...)")
+    dep_parser.add_argument("--service", default="", help="Tên systemd service cần restart (tùy chọn)")
+    dep_parser.add_argument("--force", action="store_true", help="Ép buộc reset/deploy lại ngay cả khi local có thay đổi")
 
     args = parser.parse_args()
     if not args.action:
@@ -1248,7 +1251,14 @@ def main():
             print(f"[+] Site '{site_id}': {status_data.get('site', {}).get('name')} | status={status_data.get('server_status')} | commit={status_data.get('git_commit')}")
 
             if args.mode == "stream":
-                stream_url = f"{deploy_base}/deploy_action.php?action=stream&site_id={urllib.parse.quote(site_id)}"
+                stream_params = {"action": "stream", "site_id": site_id}
+                if getattr(args, "branch", "").strip():
+                    stream_params["branch"] = args.branch.strip()
+                if getattr(args, "service", "").strip():
+                    stream_params["service"] = args.service.strip()
+                if getattr(args, "force", False):
+                    stream_params["force"] = "1"
+                stream_url = f"{deploy_base}/deploy_action.php?{urllib.parse.urlencode(stream_params)}"
                 req2 = urllib.request.Request(stream_url, headers={"Authorization": f"Bearer {deploy_token}"})
                 with urllib.request.urlopen(req2, context=ctx, timeout=180) as resp2:
                     for raw_line in resp2:
