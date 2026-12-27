@@ -2,9 +2,20 @@
 
 branch=$1
 app=$2
+force_mode=${3:-}
 SYNCED_PRODUCTION_VERSION=0
+FORCE_RESTART=0
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 APP_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+
+case "$force_mode" in
+  "") ;;
+  --force|force) FORCE_RESTART=1 ;;
+  *)
+    echo "Usage: $0 <branch> <qltp_test|qltp|qltpchay> [--force]"
+    exit 1
+    ;;
+esac
 
 case "$app" in
   qltp_test)
@@ -20,7 +31,7 @@ case "$app" in
     ;;
 
   *)
-    echo "Usage: $0 <branch> <qltp_test|qltp|qltpchay>"
+    echo "Usage: $0 <branch> <qltp_test|qltp|qltpchay> [--force]"
     exit 1
     ;;
 esac
@@ -33,7 +44,7 @@ sync_production_config_version() {
     if [ -z "$runtime_app_env" ] && command -v systemctl >/dev/null 2>&1; then
         runtime_app_env=$(systemctl show "$SERVICE" --property=Environment --value 2>/dev/null || true)
     fi
-    if [ "$runtime_app_env" != "production" ] && [[ "$runtime_app_env" != *"APP_ENV=production"* ]]; then
+    if [ "$FORCE_RESTART" -eq 0 ] && [ "$runtime_app_env" != "production" ] && [[ "$runtime_app_env" != *"APP_ENV=production"* ]]; then
         return 0
     fi
 
@@ -121,7 +132,7 @@ sync_production_config_version || exit 1
 
 NEW_COMMIT=$(git rev-parse HEAD)
 
-if [ "$OLD_COMMIT" != "$NEW_COMMIT" ] || [ "$SYNCED_PRODUCTION_VERSION" -eq 1 ]; then
+if [ "$OLD_COMMIT" != "$NEW_COMMIT" ] || [ "$SYNCED_PRODUCTION_VERSION" -eq 1 ] || [ "$FORCE_RESTART" -eq 1 ]; then
     echo "==> Source updated"
     echo "==> Restarting $SERVICE ..."
     sudo systemctl restart "$SERVICE"
