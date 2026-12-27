@@ -109,6 +109,14 @@
     </nav>
 
     <section class="view-section is-active" data-menu-section="inventory">
+      <div class="panel inventory-tabs-panel">
+        <div class="inline-menu-actions inventory-tab-bar" id="inventoryTabBar" role="tablist" aria-label="Phân mục tồn kho">
+          <button type="button" class="ghost-button compact-button is-active" data-inventory-tab="stock" role="tab" aria-selected="true">Tồn kho</button>
+          <button type="button" class="ghost-button compact-button" data-inventory-tab="expiry" role="tab" aria-selected="false">Hạn sử dụng</button>
+          <button type="button" class="ghost-button compact-button" data-inventory-tab="stocktake" role="tab" aria-selected="false">Kiểm kê</button>
+          <button type="button" class="ghost-button compact-button" data-inventory-tab="adjustment" role="tab" aria-selected="false">Điều chỉnh tồn</button>
+        </div>
+      </div>
       <section class="panel quick-panel" id="quickPanel">
         <div class="panel-heading">
           <div>
@@ -158,7 +166,7 @@
         </div>
       </section>
 
-      <section class="panel inventory-panel">
+      <section id="inventoryListPanel" class="panel inventory-panel">
         <div class="panel-heading inventory-heading">
           <div>
             <p class="panel-kicker">Tồn kho</p>

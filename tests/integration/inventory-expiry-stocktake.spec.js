@@ -48,14 +48,14 @@ test("IT-INV-04: UI Cảnh báo HSD và Phiếu kiểm kê theo đợt (#195)", 
   await page.reload({ waitUntil: "networkidle" });
   await switchMenu(page, "inventory");
 
-  // 1. Mở Cảnh báo HSD
-  await page.locator("#expiringBatchesToggleButton").click();
+  // 1. Mở tab Hạn sử dụng (tự động tải và hiện cảnh báo HSD)
+  await page.locator('[data-inventory-tab="expiry"]').click();
   await expect(page.locator("#expiringBatchesBody")).toBeVisible();
   await expect(page.locator("#expiringBatchesBody")).toContainText("Đậu hũ kiểm kê #195");
   await expect(page.locator("#expiringBatchesBody")).toContainText("LOT-HSD-195");
 
-  // 2. Mở Kiểm kê kho theo đợt và lưu kiểm kê thực tế = 8
-  await page.locator("#stocktakeToggleButton").click();
+  // 2. Mở tab Kiểm kê kho theo đợt và lưu kiểm kê thực tế = 8
+  await page.locator('[data-inventory-tab="stocktake"]').click();
   await expect(page.locator("#stocktakeBody")).toBeVisible();
   await page.locator('#productOptions option[value="Đậu hũ kiểm kê #195"]').waitFor({ state: "attached", timeout: 15000 });
   await page.locator("#stocktakeProductInput").fill("Đậu hũ kiểm kê #195");

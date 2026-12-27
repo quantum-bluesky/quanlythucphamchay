@@ -34,7 +34,7 @@ test.describe("IT-REL-450: Release v4.2.0 - v4.5.0 Integration & UI Suite", () =
     await page.reload({ waitUntil: "networkidle" });
     await switchMenu(page, "inventory");
 
-    await page.locator("#inventoryReceiptToggleButton").click();
+    await page.locator('[data-inventory-tab="adjustment"]').click();
     await expect(page.locator("#inventoryReceiptTypeSelect")).toBeVisible();
     await expect(page.locator("#inventoryReceiptDateInput")).toBeVisible();
 

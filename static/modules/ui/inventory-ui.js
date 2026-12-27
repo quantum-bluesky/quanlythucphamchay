@@ -177,7 +177,10 @@ export function createInventoryUi(deps) {
     const note = dom.quickPanel.querySelector(".quick-panel-tools .panel-note");
     const noteLabel = dom.noteInput.closest("label")?.querySelector("span");
 
-    dom.quickPanel.hidden = !canAdjustInventory;
+    const activeTab = ["stock", "expiry", "stocktake", "adjustment"].includes(state.inventoryTab)
+      ? state.inventoryTab
+      : "stock";
+    dom.quickPanel.hidden = !canAdjustInventory || activeTab !== "stock";
     dom.quickPanel.classList.toggle("is-direct-adjust-mode", canAdjustInventory);
     if (!canAdjustInventory) {
       if (kicker) {
@@ -782,8 +785,38 @@ export function createInventoryUi(deps) {
       : '<div class="empty-state">Chưa có dòng kiểm kê nào.</div>';
   }
 
+  function renderInventoryTabs() {
+    const activeTab = ["stock", "expiry", "stocktake", "adjustment"].includes(state.inventoryTab)
+      ? state.inventoryTab
+      : "stock";
+    state.inventoryTab = activeTab;
+    if (dom.inventoryTabBar) {
+      dom.inventoryTabBar.querySelectorAll("[data-inventory-tab]").forEach((btn) => {
+        const isActive = btn.dataset.inventoryTab === activeTab;
+        btn.classList.toggle("is-active", isActive);
+        btn.setAttribute("aria-selected", isActive ? "true" : "false");
+      });
+    }
+    if (dom.quickPanel) {
+      dom.quickPanel.hidden = !canAdjustInventoryDirectly() || activeTab !== "stock";
+    }
+    if (dom.inventoryListPanel) {
+      dom.inventoryListPanel.hidden = activeTab !== "stock";
+    }
+    if (dom.expiringBatchesSection) {
+      dom.expiringBatchesSection.hidden = activeTab !== "expiry";
+    }
+    if (dom.stocktakeSection) {
+      dom.stocktakeSection.hidden = activeTab !== "stocktake";
+    }
+    if (dom.inventoryReceiptSection) {
+      dom.inventoryReceiptSection.hidden = activeTab !== "adjustment";
+    }
+  }
+
   return {
     renderInventoryDirectEditAccess,
+    renderInventoryTabs,
     renderSummary,
     renderProducts,
     renderTransactions,

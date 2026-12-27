@@ -551,16 +551,50 @@ export function registerInventoryControllerEvents(contract) {
     }
   });
 
+  dom.inventoryTabBar?.addEventListener("click", async (event) => {
+    const tabBtn = event.target.closest("[data-inventory-tab]");
+    if (!tabBtn) return;
+    const nextTab = String(tabBtn.dataset.inventoryTab || "stock");
+    if (!["stock", "expiry", "stocktake", "adjustment"].includes(nextTab)) return;
+    state.inventoryTab = nextTab;
+    if (nextTab === "expiry") {
+      state.expiringBatchesOpen = true;
+      renderers.renderInventoryTabs?.();
+      renderers.renderExpiringBatchesSection();
+      try {
+        state.expiringBatchesData = await actions.apiRequest("/api/inventory/expiring-batches?within_days=7");
+      } catch (error) {
+        actions.showToast(error.message, true);
+      }
+      renderers.renderExpiringBatchesSection();
+      return;
+    }
+    if (nextTab === "stocktake") {
+      state.stocktakeOpen = true;
+      renderers.renderInventoryTabs?.();
+      renderers.renderStocktakeSection();
+      return;
+    }
+    if (nextTab === "adjustment") {
+      state.inventoryReceiptDraft.collapsed = false;
+      renderers.renderInventoryTabs?.();
+      renderers.renderInventoryReceiptSection();
+      return;
+    }
+    renderers.renderInventoryTabs?.();
+  });
+
   dom.expiringBatchesToggleButton?.addEventListener("click", async () => {
     state.expiringBatchesOpen = !Boolean(state.expiringBatchesOpen);
+    renderers.renderExpiringBatchesSection();
     if (state.expiringBatchesOpen) {
       try {
         state.expiringBatchesData = await actions.apiRequest("/api/inventory/expiring-batches?within_days=7");
       } catch (error) {
         actions.showToast(error.message, true);
       }
+      renderers.renderExpiringBatchesSection();
     }
-    renderers.renderExpiringBatchesSection();
   });
 
   dom.stocktakeToggleButton?.addEventListener("click", () => {

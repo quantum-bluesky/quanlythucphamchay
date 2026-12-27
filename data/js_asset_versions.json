@@ -1,9 +1,9 @@
 {
-  "app_version": "4.5.9",
+  "app_version": "4.5.10",
   "files": {
     "app.js": {
       "counter": 1,
-      "sha256": "1677af56d3e1b0934b6d42589d7ce09d196301b7ba0bbfe697e85f50f4f2bca2"
+      "sha256": "6e69566616b21e427d4f28f3fc7658da2e956aae55940904de35474a3d8e8f56"
     },
     "bootstrap.js": {
       "counter": 1,
@@ -11,7 +11,7 @@
     },
     "modules/app-state.js": {
       "counter": 1,
-      "sha256": "8db64e6b386d010dc5d1f6efc4b6993bea1d62303dfb25d6ba0e8c7b510a9a4d"
+      "sha256": "25bf0f995f4b8adfac6e59d2d3984f2dc0511715e776684f4296188af6aca49d"
     },
     "modules/controllers/bulk-orders-controller.js": {
       "counter": 1,
@@ -27,7 +27,7 @@
     },
     "modules/controllers/inventory-controller.js": {
       "counter": 1,
-      "sha256": "8a3ab9f4441edf4e100611b9d8d5346f53c84ddef7c8676f9d1377b144906300"
+      "sha256": "2616861562dd03fc803ef7bb05b8754eb952603be481f0384e1cec20d4d78296"
     },
     "modules/controllers/payments-controller.js": {
       "counter": 1,
@@ -51,7 +51,7 @@
     },
     "modules/dom.js": {
       "counter": 1,
-      "sha256": "0bd2c9b91bcd7ca1ac9f2df4218b0610baccad1ed427b0fdea210bd0837b4ea5"
+      "sha256": "05fa07e13a458c94cdd39b73c2e63ebd4796fba62974bf4279fe4d32455e9895"
     },
     "modules/domain-helpers/inventory-domain.js": {
       "counter": 1,
@@ -75,7 +75,7 @@
     },
     "modules/screen-config.js": {
       "counter": 1,
-      "sha256": "5c93739c2a92e9e0a00a4445c51a4ddff6a482a116a110189b878c69d93f97d4"
+      "sha256": "69efe25504c550f4a51f692be2b214b7067a89df3585a8cc73721891b98b30b6"
     },
     "modules/sync-runtime.js": {
       "counter": 1,
@@ -95,7 +95,7 @@
     },
     "modules/ui/inventory-ui.js": {
       "counter": 1,
-      "sha256": "55439d5fa3945f1b708ab18df5739ba323f926aa0874c034e21fd1ac7fbf56d6"
+      "sha256": "712be4ebdd86711bd7bc8185f260b55cd08fb4dd3a8ac967a2fc021861804431"
     },
     "modules/ui/payments-ui.js": {
       "counter": 1,
@@ -135,7 +135,7 @@
     },
     "styles.css": {
       "counter": 1,
-      "sha256": "50f4d2dc492fd1de0204f8b6509a4eba8a0bcfec779a1f7c7d60a023a2c9073b"
+      "sha256": "71eeb97062a5ecaa616d0a862343241016ce2dcad722c37aeb1befb097d4471b"
     },
     "vendor/quill/quill.min.js": {
       "counter": 1,

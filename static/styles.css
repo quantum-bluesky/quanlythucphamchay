@@ -3871,6 +3871,23 @@ button:disabled {
   margin-bottom: 12px;
 }
 
+.inventory-tabs-panel {
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.inventory-tab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.inventory-tab-bar [data-inventory-tab].is-active {
+  background: var(--accent, #2e6b46);
+  color: #fff;
+  border-color: var(--accent, #2e6b46);
+}
+
 .payments-toolbar {
   align-items: end;
   gap: 12px;

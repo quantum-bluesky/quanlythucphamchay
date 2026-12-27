@@ -57,6 +57,7 @@ Liên kết detail hiện có:
   - biết mặt hàng chờ nhập/chờ xuất
   - nhảy nhanh sang luồng xử lý liên quan
 - thành phần chính:
+  - thanh tab ở đầu màn: `Tồn kho / Hạn sử dụng / Kiểm kê / Điều chỉnh tồn`
   - ô tìm kiếm tồn kho
   - dropdown sắp xếp trong khu vực phân trang
   - card sản phẩm
@@ -64,7 +65,7 @@ Liên kết detail hiện có:
   - badge `Chờ xuất` / `Chờ nhập` có thêm `số phiếu / tổng số lượng` đang chờ theo sản phẩm
   - nút `Xử lý nhập thiếu` để mở planner batch khi cần gom nhập định kỳ
   - nút `Lịch sử biến động` để mở màn tra cứu riêng
-  - khối `Lô sắp hết hạn` (lọc theo ngưỡng số ngày / đã quá hạn) và nút `Kiểm kê lô` để nhập tồn thực tế theo từng lô
+  - tab `Hạn sử dụng` tự tải danh sách lô hết hạn/sắp hết hạn; tab `Kiểm kê` mở form kiểm kê theo đợt; tab `Điều chỉnh tồn` mở phiếu điều chỉnh tồn
 - hành động chính:
   - `Xuất`
   - `Nhập`
