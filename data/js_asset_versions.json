@@ -1,9 +1,9 @@
 {
-  "app_version": "4.5.10",
+  "app_version": "4.5.11",
   "files": {
     "app.js": {
       "counter": 1,
-      "sha256": "6e69566616b21e427d4f28f3fc7658da2e956aae55940904de35474a3d8e8f56"
+      "sha256": "a0e5f2d697c07922476a7590ff27d2c2e1d0239719cc8068ee9e07e6b6866dcf"
     },
     "bootstrap.js": {
       "counter": 1,
@@ -11,7 +11,7 @@
     },
     "modules/app-state.js": {
       "counter": 1,
-      "sha256": "25bf0f995f4b8adfac6e59d2d3984f2dc0511715e776684f4296188af6aca49d"
+      "sha256": "e59d39a3813e9fb194f6ad986365c774598be0f32782faf5f5a9383b1c5fcb5a"
     },
     "modules/controllers/bulk-orders-controller.js": {
       "counter": 1,
@@ -27,7 +27,7 @@
     },
     "modules/controllers/inventory-controller.js": {
       "counter": 1,
-      "sha256": "2616861562dd03fc803ef7bb05b8754eb952603be481f0384e1cec20d4d78296"
+      "sha256": "9d638d016cf6409a78d28dfd784acfbf269c8ebb5433365558abec54364ebbd4"
     },
     "modules/controllers/payments-controller.js": {
       "counter": 1,
@@ -35,7 +35,7 @@
     },
     "modules/controllers/products-controller.js": {
       "counter": 1,
-      "sha256": "b939dd08900a70347b868ebd01dd4d96a52f919b268ee317ff48808b9e3b59dc"
+      "sha256": "726d469efef97da2efc655ebec0f1a216965bd729b758889a5e9d4e0bf4f1f71"
     },
     "modules/controllers/purchases-controller.js": {
       "counter": 1,
@@ -51,7 +51,7 @@
     },
     "modules/dom.js": {
       "counter": 1,
-      "sha256": "05fa07e13a458c94cdd39b73c2e63ebd4796fba62974bf4279fe4d32455e9895"
+      "sha256": "bc9c72026a87ee1ac27a713a396a882685f3f570de1bccd85fd2fed428c690dc"
     },
     "modules/domain-helpers/inventory-domain.js": {
       "counter": 1,
@@ -75,7 +75,7 @@
     },
     "modules/screen-config.js": {
       "counter": 1,
-      "sha256": "69efe25504c550f4a51f692be2b214b7067a89df3585a8cc73721891b98b30b6"
+      "sha256": "d8aa4191b041eb0648051a0e27ddc58f2f71fa380c3eedb618b9df1b2363388c"
     },
     "modules/sync-runtime.js": {
       "counter": 1,
@@ -95,7 +95,7 @@
     },
     "modules/ui/inventory-ui.js": {
       "counter": 1,
-      "sha256": "712be4ebdd86711bd7bc8185f260b55cd08fb4dd3a8ac967a2fc021861804431"
+      "sha256": "970331b566be14ba46c88508681f04d15f4973dd21c28d0a7ea362bc166755ba"
     },
     "modules/ui/payments-ui.js": {
       "counter": 1,

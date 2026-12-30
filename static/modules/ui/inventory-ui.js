@@ -716,6 +716,12 @@ export function createInventoryUi(deps) {
     if (!dom.expiringBatchesSection || !dom.expiringBatchesBody || !dom.expiringBatchesToggleButton) {
       return;
     }
+    if (dom.expiringBatchesDaysInput && document.activeElement !== dom.expiringBatchesDaysInput) {
+      const daysVal = Number.isFinite(Number(state.expiringBatchesWithinDays))
+        ? Number(state.expiringBatchesWithinDays)
+        : 30;
+      dom.expiringBatchesDaysInput.value = String(daysVal);
+    }
     const isOpen = Boolean(state.expiringBatchesOpen);
     dom.expiringBatchesSection.classList.toggle("is-collapsed", !isOpen);
     dom.expiringBatchesBody.hidden = !isOpen;
@@ -735,7 +741,7 @@ export function createInventoryUi(deps) {
     const summaryHtml = `
       <div class="hero-stats report-summary-grid" style="margin-bottom: 10px;">
         <article class="summary-card"><span>Đã hết hạn</span><strong>${escapeHtml(String(expired.length))}</strong></article>
-        <article class="summary-card"><span>Sắp hết hạn (≤ ${escapeHtml(String(data.within_days || 7))} ngày)</span><strong>${escapeHtml(String(expiringSoon.length))}</strong></article>
+        <article class="summary-card"><span>Sắp hết hạn (≤ ${escapeHtml(String(data.within_days ?? state.expiringBatchesWithinDays ?? 30))} ngày)</span><strong>${escapeHtml(String(expiringSoon.length))}</strong></article>
         <article class="summary-card"><span>Tổng cảnh báo</span><strong>${escapeHtml(String(data.total_alerts ?? batches.length))}</strong></article>
       </div>
     `;

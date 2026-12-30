@@ -1170,6 +1170,27 @@ def create_app(
             "summary": store.get_summary(),
         })
 
+    @app.post("/api/products/<int:product_id>/sync-batch-expiry")
+    @app.post(f"{admin_path}/api/products/<int:product_id>/sync-batch-expiry")
+    def sync_product_batch_expiry(product_id: int):
+        auth_error = require_authenticated_session()
+        if auth_error is not None:
+            return auth_error
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            payload = {}
+        store = current_app.extensions["qltpchay.store"]
+        try:
+            result = store.sync_product_batch_expiry(
+                product_id=product_id,
+                shelf_life_days=payload.get("shelf_life_days"),
+                storage_life_days=payload.get("storage_life_days"),
+                actor=current_actor_name(),
+            )
+        except ValueError as error:
+            return jsonify({"error": str(error)}), 400
+        return jsonify(result)
+
     @app.delete("/api/admin/products/<int:product_id>/hard")
     @app.delete(f"{admin_path}/api/admin/products/<int:product_id>/hard")
     def hard_delete_product(product_id: int):
