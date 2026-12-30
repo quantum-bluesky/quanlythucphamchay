@@ -1,5 +1,5 @@
 {
-  "app_version": "4.5.11",
+  "app_version": "4.5.12",
   "files": {
     "app.js": {
       "counter": 1,
@@ -27,7 +27,7 @@
     },
     "modules/controllers/inventory-controller.js": {
       "counter": 1,
-      "sha256": "9d638d016cf6409a78d28dfd784acfbf269c8ebb5433365558abec54364ebbd4"
+      "sha256": "1d43b4ac30772b604686a94884410c21d48519842f7dc676751bd1c12d017a99"
     },
     "modules/controllers/payments-controller.js": {
       "counter": 1,

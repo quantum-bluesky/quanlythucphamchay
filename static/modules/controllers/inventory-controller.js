@@ -603,6 +603,10 @@ export function registerInventoryControllerEvents(contract) {
     await loadExpiringBatches();
   });
 
+  dom.expiringBatchesDaysInput?.addEventListener("change", async () => {
+    await loadExpiringBatches();
+  });
+
   dom.expiringBatchesDaysInput?.addEventListener("keydown", async (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
