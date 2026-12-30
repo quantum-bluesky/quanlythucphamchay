@@ -22,6 +22,8 @@ export const productMovementCreateReceiptButton = document.getElementById("produ
 export const inventoryTabBar = document.getElementById("inventoryTabBar");
 export const inventoryListPanel = document.getElementById("inventoryListPanel");
 export const expiringBatchesSection = document.getElementById("expiringBatchesSection");
+export const expiringBatchesDaysInput = document.getElementById("expiringBatchesDaysInput");
+export const expiringBatchesApplyButton = document.getElementById("expiringBatchesApplyButton");
 export const expiringBatchesToggleButton = document.getElementById("expiringBatchesToggleButton");
 export const expiringBatchesBody = document.getElementById("expiringBatchesBody");
 export const stocktakeSection = document.getElementById("stocktakeSection");
@@ -123,6 +125,7 @@ export const productHistoryList = document.getElementById("productHistoryList");
 export const productDetailEditor = document.getElementById("productDetailEditor");
 export const productRecipeEditor = document.getElementById("productRecipeEditor");
 export const productFormCancelButton = document.getElementById("productFormCancelButton");
+export const productSyncBatchExpiryButton = document.getElementById("productSyncBatchExpiryButton");
 export const productsSection = document.querySelector('[data-menu-section="products"]');
 export const productFormSection = document.getElementById("productFormSection");
 export const productFormWrap = document.getElementById("productFormWrap");

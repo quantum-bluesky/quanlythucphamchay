@@ -117,7 +117,7 @@
           <button type="button" class="ghost-button compact-button" data-inventory-tab="adjustment" role="tab" aria-selected="false">Điều chỉnh tồn</button>
         </div>
       </div>
-      <section class="panel quick-panel" id="quickPanel">
+      <section class="panel quick-panel is-collapsed" id="quickPanel">
         <div class="panel-heading">
           <div>
             <p class="panel-kicker">Nhập / xuất nhanh</p>
@@ -125,8 +125,8 @@
           </div>
           <div class="quick-panel-tools">
             <p class="panel-note">Gõ tên sản phẩm, nhập số lượng và chọn nhập hoặc xuất.</p>
-            <button type="button" id="quickPanelToggle" class="ghost-button quick-toggle" aria-expanded="true"
-              aria-controls="quickPanelBody">Thu gọn</button>
+            <button type="button" id="quickPanelToggle" class="ghost-button quick-toggle" aria-expanded="false"
+              aria-controls="quickPanelBody">Mở nhanh</button>
           </div>
         </div>
 
@@ -197,7 +197,14 @@
             <p class="panel-kicker">Hạn sử dụng (HSD)</p>
             <h3>Cảnh báo lô hết hạn / sắp hết hạn</h3>
           </div>
-          <button type="button" id="expiringBatchesToggleButton" class="ghost-button compact-button">Xem cảnh báo HSD</button>
+          <div class="inline-menu-actions">
+            <label style="display:flex;align-items:center;gap:6px;font-size:0.88rem;">
+              <span>Ngưỡng (ngày):</span>
+              <input id="expiringBatchesDaysInput" type="number" min="0" max="3650" step="1" value="30" style="width:76px;">
+            </label>
+            <button type="button" id="expiringBatchesApplyButton" class="secondary-button compact-button">Xem</button>
+            <button type="button" id="expiringBatchesToggleButton" class="ghost-button compact-button">Xem cảnh báo HSD</button>
+          </div>
         </div>
         <div id="expiringBatchesBody" class="product-collapse-body" hidden></div>
       </section>
@@ -742,6 +749,7 @@
               </label>
               <div class="product-form-actions">
                 <button type="submit" class="primary-button wide-button">Lưu sản phẩm</button>
+                <button type="button" id="productSyncBatchExpiryButton" class="secondary-button wide-button" hidden>Cập nhật lại HSD lô</button>
                 <button type="button" id="productFormCancelButton" class="ghost-button wide-button">Hủy sửa</button>
               </div>
             </form>

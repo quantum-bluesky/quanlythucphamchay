@@ -551,6 +551,28 @@ export function registerInventoryControllerEvents(contract) {
     }
   });
 
+  const resolveExpiringWithinDays = () => {
+    const raw = Number(dom.expiringBatchesDaysInput?.value ?? state.expiringBatchesWithinDays ?? 30);
+    const days = Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 30;
+    state.expiringBatchesWithinDays = days;
+    if (dom.expiringBatchesDaysInput) {
+      dom.expiringBatchesDaysInput.value = String(days);
+    }
+    return days;
+  };
+
+  const loadExpiringBatches = async () => {
+    const days = resolveExpiringWithinDays();
+    state.expiringBatchesOpen = true;
+    renderers.renderExpiringBatchesSection();
+    try {
+      state.expiringBatchesData = await actions.apiRequest(`/api/inventory/expiring-batches?within_days=${days}`);
+    } catch (error) {
+      actions.showToast(error.message, true);
+    }
+    renderers.renderExpiringBatchesSection();
+  };
+
   dom.inventoryTabBar?.addEventListener("click", async (event) => {
     const tabBtn = event.target.closest("[data-inventory-tab]");
     if (!tabBtn) return;
@@ -558,15 +580,8 @@ export function registerInventoryControllerEvents(contract) {
     if (!["stock", "expiry", "stocktake", "adjustment"].includes(nextTab)) return;
     state.inventoryTab = nextTab;
     if (nextTab === "expiry") {
-      state.expiringBatchesOpen = true;
       renderers.renderInventoryTabs?.();
-      renderers.renderExpiringBatchesSection();
-      try {
-        state.expiringBatchesData = await actions.apiRequest("/api/inventory/expiring-batches?within_days=7");
-      } catch (error) {
-        actions.showToast(error.message, true);
-      }
-      renderers.renderExpiringBatchesSection();
+      await loadExpiringBatches();
       return;
     }
     if (nextTab === "stocktake") {
@@ -584,16 +599,22 @@ export function registerInventoryControllerEvents(contract) {
     renderers.renderInventoryTabs?.();
   });
 
+  dom.expiringBatchesApplyButton?.addEventListener("click", async () => {
+    await loadExpiringBatches();
+  });
+
+  dom.expiringBatchesDaysInput?.addEventListener("keydown", async (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      await loadExpiringBatches();
+    }
+  });
+
   dom.expiringBatchesToggleButton?.addEventListener("click", async () => {
     state.expiringBatchesOpen = !Boolean(state.expiringBatchesOpen);
     renderers.renderExpiringBatchesSection();
     if (state.expiringBatchesOpen) {
-      try {
-        state.expiringBatchesData = await actions.apiRequest("/api/inventory/expiring-batches?within_days=7");
-      } catch (error) {
-        actions.showToast(error.message, true);
-      }
-      renderers.renderExpiringBatchesSection();
+      await loadExpiringBatches();
     }
   });
 

@@ -90,6 +90,9 @@ export function registerProductsControllerEvents(contract) {
     if (dom.btnProductFormChangeBaseUnit) {
       dom.btnProductFormChangeBaseUnit.hidden = false;
     }
+    if (dom.productSyncBatchExpiryButton) {
+      dom.productSyncBatchExpiryButton.hidden = true;
+    }
     utils.syncPriceWarningGroups(dom.productForm);
   };
 
@@ -711,6 +714,32 @@ export function registerProductsControllerEvents(contract) {
     renderers.renderProductSections();
   });
 
+  dom.productSyncBatchExpiryButton?.addEventListener("click", async () => {
+    if (!state.editingProductId) {
+      actions.showToast("Vui lòng chọn sửa một sản phẩm trước khi cập nhật HSD lô.", true);
+      return;
+    }
+    const shelfRaw = String(dom.productForm?.shelf_life_days?.value || "").trim();
+    const storageRaw = String(dom.productForm?.storage_life_days?.value || "").trim();
+    if (!window.confirm("Cập nhật lại HSD các lô còn hàng của sản phẩm này theo thông số Hạn dùng / Bảo quản hiện tại?")) {
+      return;
+    }
+    try {
+      const data = await actions.apiRequest(`/api/products/${state.editingProductId}/sync-batch-expiry`, {
+        method: "POST",
+        body: JSON.stringify({
+          shelf_life_days: shelfRaw === "" ? null : Number(shelfRaw),
+          storage_life_days: storageRaw === "" ? null : Number(storageRaw),
+        }),
+      });
+      state.expiringBatchesData = null;
+      await actions.refreshData();
+      actions.showToast(data.message || "Đã cập nhật lại HSD lô hàng.");
+    } catch (error) {
+      actions.showToast(error.message, true);
+    }
+  });
+
   dom.productManageSearchInput.addEventListener("input", (event) => {
     state.productManageSearchTerm = event.target.value;
     state.pagination.productManage = 1;
@@ -1163,6 +1192,9 @@ export function registerProductsControllerEvents(contract) {
       utils.syncPriceWarningGroups(dom.productForm);
       if (dom.btnProductFormChangeBaseUnit) {
         dom.btnProductFormChangeBaseUnit.hidden = false;
+      }
+      if (dom.productSyncBatchExpiryButton) {
+        dom.productSyncBatchExpiryButton.hidden = false;
       }
       return;
     }

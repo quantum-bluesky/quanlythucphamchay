@@ -23,6 +23,8 @@ import {
   inventoryTabBar,
   inventoryListPanel,
   expiringBatchesSection,
+  expiringBatchesDaysInput,
+  expiringBatchesApplyButton,
   expiringBatchesToggleButton,
   expiringBatchesBody,
   stocktakeSection,
@@ -127,6 +129,7 @@ import {
   productDetailEditor,
   productRecipeEditor,
   productFormCancelButton,
+  productSyncBatchExpiryButton,
   productUnitConversionsContainer,
   productAddUnitConversionButton,
   productDefaultPurchaseUnitSelect,
@@ -963,6 +966,7 @@ function getInventoryUi() {
         inventoryTabBar,
         inventoryListPanel,
         expiringBatchesSection,
+        expiringBatchesDaysInput,
         expiringBatchesToggleButton,
         expiringBatchesBody,
         stocktakeSection,
@@ -7395,6 +7399,7 @@ registerProductsControllerEvents({
     productImageUpload: document.getElementById("productImageUpload"),
     uploadProductImageButton: document.getElementById("uploadProductImageButton"),
     productFormCancelButton,
+    productSyncBatchExpiryButton,
     productManageSearchInput,
     productHistoryActorInput,
     productHistoryStartDateInput,
@@ -7497,6 +7502,8 @@ registerInventoryControllerEvents({
     inventoryReceiptClearButton,
     inventoryReceiptSubmitButton,
     inventoryTabBar,
+    expiringBatchesDaysInput,
+    expiringBatchesApplyButton,
     expiringBatchesToggleButton,
     stocktakeToggleButton,
     stocktakeProductInput,
@@ -8328,7 +8335,7 @@ async function bootApplication() {
     loadSalesState();
     setHelpOpen(false);
     applyMobileCollapsedDefaults();
-    setQuickPanelCollapsed(mobileQuery.matches);
+    setQuickPanelCollapsed(true);
 
     try {
       await refreshSessionStatus({ initialBootstrap: true });

@@ -20,10 +20,10 @@ test("IT-INV-03 admin can use clear all button to reduce stock to 0 with confirm
   await switchMenu(page, "inventory");
 
   // Đảm bảo panel chỉnh tồn trực tiếp mở
-  const quickPanel = page.locator("#quickPanel");
-  if (!(await quickPanel.isVisible())) {
+  const quickPanelBody = page.locator("#quickPanelBody");
+  if (!(await quickPanelBody.isVisible())) {
     await page.locator("#quickPanelToggle").click();
-    await expect(quickPanel).toBeVisible();
+    await expect(quickPanelBody).toBeVisible();
   }
 
   const clearAllButton = page.locator("#quickClearAllStockButton");

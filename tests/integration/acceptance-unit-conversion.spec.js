@@ -146,10 +146,10 @@ test("UI-ACCEPTANCE-01 multi-unit conversion, default units, name bugfix, and au
   // 4. Test Direct Inventory Adjustment (Chỉnh tồn trực tiếp):
   // When filling product name (without "- id"), unit select must show full base unit (cái (gốc)) and conversion units
   await switchMenu(page, "inventory");
-  const quickPanel = page.locator("#quickPanel");
-  if (!(await quickPanel.isVisible())) {
+  const quickPanelBody = page.locator("#quickPanelBody");
+  if (!(await quickPanelBody.isVisible())) {
     await page.locator("#quickPanelToggle").click();
-    await expect(quickPanel).toBeVisible();
+    await expect(quickPanelBody).toBeVisible();
   }
 
   const lookupInput = page.locator("#productLookupInput");

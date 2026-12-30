@@ -9027,6 +9027,107 @@ class InventoryStore:
             "total_alerts": len(expired) + len(expiring_soon),
         }
 
+    def sync_product_batch_expiry(
+        self,
+        *,
+        product_id: int,
+        shelf_life_days=None,
+        storage_life_days=None,
+        actor: str = "",
+    ) -> dict:
+        #Issue199: Cập nhật lại HSD các lô còn hàng theo thông số ngày hạn dùng/bảo quản của sản phẩm
+        with self._connect() as connection:
+            product = connection.execute(
+                """
+                SELECT id, name, shelf_life_days, storage_life_days
+                FROM products
+                WHERE id = ? AND deleted_at IS NULL
+                """,
+                (int(product_id),),
+            ).fetchone()
+            if product is None:
+                raise ValueError("Không tìm thấy sản phẩm để cập nhật HSD lô.")
+
+            resolved_storage = (
+                parse_optional_positive_decimal(storage_life_days, field_name="Bảo quản (ngày)")
+                if storage_life_days not in (None, "")
+                else self._optional_float(product["storage_life_days"])
+            )
+            resolved_shelf = (
+                parse_optional_positive_decimal(shelf_life_days, field_name="Hạn dùng (ngày)")
+                if shelf_life_days not in (None, "")
+                else self._optional_float(product["shelf_life_days"])
+            )
+            effective_days = resolved_storage if resolved_storage is not None else resolved_shelf
+            if effective_days is None:
+                raise ValueError(
+                    "Sản phẩm chưa có thông số Hạn dùng (ngày) hoặc Bảo quản (ngày) để cập nhật lại HSD lô."
+                )
+
+            batches = connection.execute(
+                """
+                SELECT id, received_at, created_at, source_receipt_type, source_receipt_code, expiry_date
+                FROM inventory_batches
+                WHERE product_id = ? AND remaining_quantity > 0
+                ORDER BY id ASC
+                """,
+                (int(product_id),),
+            ).fetchall()
+
+            updated_count = 0
+            now = now_iso()
+            for batch in batches:
+                base_date = ""
+                if (batch["source_receipt_type"] or "") == "purchase" and (batch["source_receipt_code"] or ""):
+                    pi_row = connection.execute(
+                        """
+                        SELECT pi.manufacture_date
+                        FROM purchase_items pi
+                        JOIN purchases pu ON pu.id = pi.purchase_id
+                        WHERE pu.code = ?
+                          AND pi.product_id = ?
+                          AND pi.expiry_input_mode = 'manufacture'
+                          AND COALESCE(TRIM(pi.manufacture_date), '') != ''
+                        ORDER BY pi.id DESC
+                        LIMIT 1
+                        """,
+                        (batch["source_receipt_code"], int(product_id)),
+                    ).fetchone()
+                    if pi_row is not None:
+                        base_date = str(pi_row["manufacture_date"] or "").strip()[:10]
+
+                if not base_date:
+                    base_date = str(batch["received_at"] or batch["created_at"] or "").strip()[:10]
+                if not base_date:
+                    continue
+
+                new_expiry = self._shift_date_by_days(
+                    base_date,
+                    float(effective_days),
+                    field_name="Ngày gốc lô",
+                )
+                if new_expiry and new_expiry != str(batch["expiry_date"] or "").strip()[:10]:
+                    connection.execute(
+                        """
+                        UPDATE inventory_batches
+                        SET expiry_date = ?, updated_at = ?
+                        WHERE id = ?
+                        """,
+                        (new_expiry, now, int(batch["id"])),
+                    )
+                    updated_count += 1
+
+        log_info(
+            f"[Issue199] Sync batch expiry product_id={product_id} days={effective_days} updated={updated_count} actor={actor}"
+        )
+        return {
+            "product_id": int(product_id),
+            "product_name": product["name"],
+            "days": float(effective_days),
+            "updated_count": updated_count,
+            "message": f"Đã cập nhật lại HSD cho {updated_count} lô còn hàng ({int(round(float(effective_days)))} ngày).",
+        }
+
     def create_batch_stocktake_receipt(
         self,
         *,

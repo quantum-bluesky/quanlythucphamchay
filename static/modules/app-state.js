@@ -32,6 +32,7 @@ export const state = {
   expensesList: [],
   inventoryTab: "stock",
   expiringBatchesOpen: false,
+  expiringBatchesWithinDays: 30,
   expiringBatchesData: null,
   stocktakeOpen: false,
   stocktakeItems: [],
