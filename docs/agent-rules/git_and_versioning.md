@@ -42,3 +42,10 @@ Tài liệu này được tách từ `AGENTS.md` để giữ mỗi file rule dư
 - Nếu mức độ chưa rõ hoặc tranh luận giữa `z` và `y`, thiên về mức cao hơn để tránh under-version.
 - Nếu sửa file `.js`, ngoài tăng `version chính` ở `data/system_config.json`, phải cập nhật đúng manifest `data/js_asset_versions.json`.
 - Khi báo cáo xong từng Issue, nêu luôn version trước và version sau. Mỗi branch trong chuỗi tách riêng tự tăng từ base branch thực tế của chính nó.
+
+### Quy tắc khi Rebase nhánh dài hạn (vd: nhánh Phase 2) lên `dev`
+
+- Khi rebase một nhánh đã từng deploy lên Staging/Production (ví dụ `codex/pha2_Manager_Operations_Portal_clean`) để nhận thêm các thay đổi mới từ `dev`:
+  1. **Bắt buộc tăng `version` trong `data/system_config.json`** (ít nhất `z -> z+1`, ví dụ `4.6.0` → `4.6.1`) nếu nhánh đó đã từng deploy với version cũ, không giữ lại số version cũ gây trùng `?v=x.y.z.1`.
+  2. **Chạy lại `JavaScriptAssetVersionManager(...).refresh_all()` để đồng bộ `data/js_asset_versions.json`** khớp với `version` mới, đảm bảo trình duyệt tự phá cache JS cũ ngay sau khi deploy.
+  3. Kiểm tra lại `tests/test_js_asset_versions.py` trước khi push `--force-with-lease`.
