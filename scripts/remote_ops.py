@@ -607,12 +607,14 @@ def main():
     subparsers.add_parser("fix-banh-khuc-lut", help="Cập nhật phiếu chờ nhập Bánh khúc lứt về 15 Cái x 6,000 đ")
 
     # 16. deploy-staging
-    dep_parser = subparsers.add_parser("deploy-staging", help="Deploy hoặc kiểm tra trạng thái Staging qua API_DEPLOY_URL + DEPLOY_API_TOKEN")
-    dep_parser.add_argument("--site-id", default="qltp", help="Site ID trên server deploy (mặc định: qltp)")
-    dep_parser.add_argument("--mode", choices=["status", "stream"], default="stream", help="status (kiểm tra) hoặc stream (deploy)")
+    dep_parser = subparsers.add_parser("deploy-staging", help="Deploy hoặc kiểm tra trạng thái/log Staging/Production qua API_DEPLOY_URL + DEPLOY_API_TOKEN")
+    dep_parser.add_argument("--site-id", default="qltp", help="Site ID trên server deploy (mặc định: qltp; Production: ttchay)")
+    dep_parser.add_argument("--mode", choices=["status", "stream", "logs"], default="stream", help="status (kiểm tra), stream (deploy), hoặc logs (xem log theo khoảng thời gian)")
     dep_parser.add_argument("--branch", default="", help="Nhánh git cần deploy (tùy chọn, vd: dev hoặc codex/...)")
     dep_parser.add_argument("--service", default="", help="Tên systemd service cần restart (tùy chọn)")
     dep_parser.add_argument("--force", action="store_true", help="Ép buộc reset/deploy lại ngay cả khi local có thay đổi")
+    dep_parser.add_argument("--from", dest="from_time", default="", help="Thời điểm bắt đầu ISO8601 cho --mode logs (mặc định: 00:00:00+07:00 hôm nay)")
+    dep_parser.add_argument("--to", dest="to_time", default="", help="Thời điểm kết thúc ISO8601 cho --mode logs (mặc định: 23:59:59+07:00 hôm nay)")
 
     args = parser.parse_args()
     if not args.action:
@@ -1277,6 +1279,22 @@ def main():
                             print(f"[+] {evt.get('message', 'Deploy xong.')} (duration={evt.get('duration')}, success={evt.get('success')})")
                             if not evt.get("success"):
                                 sys.exit(1)
+            elif args.mode == "logs":
+                from datetime import datetime, timezone, timedelta
+                vn_today = (datetime.now(timezone.utc) + timedelta(hours=7)).strftime("%Y-%m-%d")
+                from_time = (getattr(args, "from_time", "") or f"{vn_today}T00:00:00+07:00").strip()
+                to_time = (getattr(args, "to_time", "") or f"{vn_today}T23:59:59+07:00").strip()
+                logs_url = f"{deploy_base}/sites_api.php?{urllib.parse.urlencode({'action': 'deploy_logs_range', 'site_id': site_id, 'from': from_time, 'to': to_time})}"
+                req_logs = urllib.request.Request(logs_url, headers={"Authorization": f"Bearer {deploy_token}"})
+                with urllib.request.urlopen(req_logs, context=ctx, timeout=20) as resp_logs:
+                    logs_data = json.loads(resp_logs.read().decode("utf-8", errors="replace"))
+                if not logs_data.get("success"):
+                    raise RuntimeError(logs_data.get("error") or "Không lấy được danh sách log deploy.")
+                entries = logs_data.get("logs") or []
+                print(f"[+] Tìm thấy {len(entries)} file log deploy ({from_time} -> {to_time}):")
+                for entry in entries:
+                    print(f"\n--- {entry.get('file')} ({entry.get('time')}, {entry.get('bytes')} bytes) ---")
+                    print(str(entry.get("log") or "").rstrip())
 
     except Exception as exc:
         print(f"\n[!] LỖI THỰC THI: {exc}", file=sys.stderr)

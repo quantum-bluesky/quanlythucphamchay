@@ -42,10 +42,13 @@ python -m py_compile app.py
 - **Cách thực thi** (`scripts/remote_ops.py`):
   - Kiểm tra Staging: `python scripts/remote_ops.py status`
   - Kiểm tra Production: `python scripts/remote_ops.py --env prod status`
-  - Kiểm tra trạng thái deploy Staging: `python scripts/remote_ops.py deploy-staging --site-id qltp --mode status`
-  - Deploy code mới trên `dev` (hoặc branch bất kỳ) lên Staging:
-    `python scripts/remote_ops.py deploy-staging --site-id qltp --mode stream [--branch <branch>] [--service <service>] [--force]`
-    (ví dụ: `--branch codex/pha2_Manager_Operations_Portal_clean --service qltp --force` để ép reset/deploy nhánh chỉ định và đồng bộ `version` sang `data/system_config.production.json`).
+  - Kiểm tra trạng thái deploy: `python scripts/remote_ops.py deploy-staging --site-id qltp --mode status` (Production: `--site-id ttchay`).
+  - Xem log deploy để debug theo khoảng thời gian (`sites_api.php?action=deploy_logs_range`):
+    `python scripts/remote_ops.py deploy-staging --site-id <qltp|ttchay> --mode logs [--from 2026-12-31T00:00:00+07:00] [--to 2026-12-31T23:59:59+07:00]`
+    (API gốc: `<API_DEPLOY_URL>/sites_api.php?action=deploy_logs_range&site_id=<site_id>&from=<ISO8601>&to=<ISO8601>`).
+  - Deploy code mới trên `dev` (hoặc branch bất kỳ) lên Staging/Production:
+    `python scripts/remote_ops.py deploy-staging --site-id <qltp|ttchay> --mode stream [--branch <branch>] [--service qltp] [--force]`
+    (ví dụ Staging: `--site-id qltp --branch codex/pha2_Manager_Operations_Portal_clean --service qltp --force`; Production: `--site-id ttchay --branch dev --force`, lưu ý service trên Production cũng là `qltp`).
 - **Đồng bộ `data/system_config.production.json` khi deploy**:
   - Do `version` và config runtime ở Staging/Production (`APP_ENV=production`) được đọc từ `data/system_config.production.json` trên server đích, `scripts/update_qltp.sh` tự động đồng bộ trường `version` từ `data/system_config.json` sang `data/system_config.production.json` khi deploy; **tuyệt đối không đưa `data/system_config.production.json` vào git** (đã ignore bởi `data/*` trong `.gitignore`).
 - **Bảo mật**: tuyệt đối không in/log giá trị mật khẩu, token hoặc URL nhạy cảm ra console hay commit vào git.
