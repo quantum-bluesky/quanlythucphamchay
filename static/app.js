@@ -5359,6 +5359,7 @@ function updateAdminSessionState(payload = {}) {
     adminPath,
     permissions: Array.isArray(payload.permissions) ? payload.permissions.map((entry) => String(entry || "").trim()).filter(Boolean) : [],
     isAdmin: Boolean(payload.is_admin ?? payload.isAdmin),
+    aiAssistantEnabled: Boolean(payload.ai_assistant_enabled ?? payload.aiAssistantEnabled),
     enableLogin: Boolean(payload.enable_login ?? payload.enableLogin),
     enableAdminLockedEdit: Boolean(payload.enable_admin_locked_edit ?? payload.enableAdminLockedEdit),
     loginAccountType: previous.loginAccountType || "admin",
@@ -8851,4 +8852,275 @@ document.getElementById('publicHomeBtn')?.addEventListener('click', (e) => {
     }
   });
 })();
+
+// #Issue201: Trợ lý AI Vận hành controller (Text + Ảnh, 2 bước Plan -> Confirm -> Execute, RBAC theo user)
+(() => {
+  const promptInput = document.getElementById("aiAssistantPromptInput");
+  const imageInput = document.getElementById("aiAssistantImageInput");
+  const imagesPreview = document.getElementById("aiAssistantImagesPreview");
+  const planBtn = document.getElementById("aiAssistantPlanBtn");
+  const clearBtn = document.getElementById("aiAssistantClearBtn");
+  const resultPanel = document.getElementById("aiAssistantResultPanel");
+  const replyBox = document.getElementById("aiAssistantReplyBox");
+  const warningsBox = document.getElementById("aiAssistantWarningsBox");
+  const actionsList = document.getElementById("aiAssistantActionsList");
+  const confirmRow = document.getElementById("aiAssistantConfirmRow");
+  const executeBtn = document.getElementById("aiAssistantExecuteBtn");
+  const cancelBtn = document.getElementById("aiAssistantCancelBtn");
+  const statusBadge = document.getElementById("aiAssistantPlanStatusBadge");
+  const roleBadge = document.getElementById("aiAssistantRoleBadge");
+  const historyList = document.getElementById("aiAssistantHistoryList");
+  const historyRefreshBtn = document.getElementById("aiAssistantHistoryRefreshBtn");
+  const legacyBatchWrap = document.getElementById("operationsLegacyBatchWrap");
+
+  if (!promptInput || !planBtn || !resultPanel || !actionsList) {
+    return;
+  }
+
+  let attachedImages = [];
+  let currentPlanId = null;
+
+  function syncAiPanelRoleUi() {
+    if (legacyBatchWrap) {
+      legacyBatchWrap.hidden = !Boolean(state.admin?.isAdmin);
+    }
+    if (roleBadge) {
+      roleBadge.textContent = state.admin?.isAdmin
+        ? "Master Admin · Trợ lý AI"
+        : (state.admin?.aiAssistantEnabled ? "Nhân viên · Trợ lý AI" : "Chưa bật Trợ lý AI");
+    }
+  }
+
+  function renderAttachedImages() {
+    if (!imagesPreview) return;
+    imagesPreview.innerHTML = attachedImages.map((img, idx) => `
+      <div style="position:relative;border:1px solid var(--line,#ddd);border-radius:8px;padding:4px;background:#fff;">
+        <img src="data:${escapeHtml(img.mime_type)};base64,${img.data_base64}" alt="Ảnh ${idx + 1}" style="width:72px;height:72px;object-fit:cover;border-radius:6px;display:block;">
+        <button type="button" class="danger-button compact-button" data-ai-remove-img="${idx}" style="margin-top:4px;width:100%;font-size:0.75rem;">Bỏ</button>
+      </div>
+    `).join("");
+  }
+
+  function renderAiPlanResult(data) {
+    resultPanel.hidden = false;
+    currentPlanId = data.plan_id || null;
+    if (replyBox) {
+      replyBox.textContent = data.reply || "";
+    }
+    const warnings = Array.isArray(data.warnings) ? data.warnings : [];
+    if (warningsBox) {
+      if (warnings.length) {
+        warningsBox.hidden = false;
+        warningsBox.innerHTML = `<strong>Lưu ý &amp; Cảnh báo (${warnings.length}):</strong><ul style="margin:6px 0 0 18px;">${warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join("")}</ul>`;
+      } else {
+        warningsBox.hidden = true;
+        warningsBox.innerHTML = "";
+      }
+    }
+    const actions = Array.isArray(data.actions) ? data.actions : [];
+    if (actions.length) {
+      actionsList.innerHTML = actions.map((act) => {
+        const items = Array.isArray(act.payload?.items) ? act.payload.items : [];
+        const itemsHtml = items.length
+          ? `<ul style="margin:6px 0 0 18px;font-size:0.9rem;">${items.map((it) => {
+              if (act.type === "create_inventory_adjustment") {
+                return `<li>${escapeHtml(it.product_name || "")}: <strong>${it.quantity_delta > 0 ? "+" : ""}${escapeHtml(String(it.quantity_delta))}</strong> ${escapeHtml(it.unit || "")}</li>`;
+              }
+              const priceLabel = act.type === "create_quick_purchase"
+                ? `${formatMoney(it.unit_cost ?? it.price ?? 0)}`
+                : `${formatMoney(it.unit_price ?? it.price ?? 0)}`;
+              return `<li>${escapeHtml(it.product_name || "")}: <strong>${escapeHtml(String(it.input_quantity ?? it.quantity))} ${escapeHtml(it.input_unit || it.unit || "")}</strong> × ${escapeHtml(priceLabel)}</li>`;
+            }).join("")}</ul>`
+          : "";
+        const warnHtml = Array.isArray(act.warnings) && act.warnings.length
+          ? `<p style="color:#b42318;margin:6px 0 0;font-size:0.88rem;">${act.warnings.map((w) => escapeHtml(w)).join(" • ")}</p>`
+          : "";
+        return `
+          <article class="report-card">
+            <div class="report-card-head">
+              <strong>#${Number(act.index || 1)} · ${escapeHtml(act.label || act.type)}</strong>
+              <span class="status-pill ${act.allowed ? "paid" : "cancelled"}">${act.allowed ? "Hợp lệ" : "Bị chặn"}</span>
+            </div>
+            <div class="report-card-row"><span>${escapeHtml(act.summary || "")}</span></div>
+            ${itemsHtml}
+            ${warnHtml}
+          </article>
+        `;
+      }).join("");
+    } else {
+      actionsList.innerHTML = '<div class="empty-state">Yêu cầu chỉ tra cứu thông tin, không có thao tác ghi dữ liệu.</div>';
+    }
+    if (statusBadge) {
+      statusBadge.textContent = actions.length ? (data.can_execute ? "Chờ xác nhận" : "Cần kiểm tra lại") : "Đã trả lời";
+    }
+    if (confirmRow) {
+      confirmRow.hidden = !actions.length;
+    }
+    if (executeBtn) {
+      executeBtn.disabled = !Boolean(data.can_execute);
+    }
+  }
+
+  async function loadAiHistory() {
+    syncAiPanelRoleUi();
+    if (!state.admin?.isAdmin && !state.admin?.aiAssistantEnabled) {
+      if (historyList) historyList.innerHTML = '<p class="empty-note">Trợ lý AI chưa được bật cho tài khoản này.</p>';
+      return;
+    }
+    try {
+      const data = await apiRequest("/api/ai/history?limit=20", { sessionActivity: "passive", showBusy: false });
+      const rows = Array.isArray(data.history) ? data.history : [];
+      if (!rows.length) {
+        if (historyList) historyList.innerHTML = '<p class="empty-note">Chưa có lịch sử thao tác Trợ lý AI.</p>';
+        return;
+      }
+      if (historyList) {
+        historyList.innerHTML = rows.map((row) => `
+          <article class="list-card">
+            <div class="list-card-header">
+              <strong>${escapeHtml(row.plan_id)}</strong>
+              <span class="badge">${escapeHtml(row.username || "user")} · ${escapeHtml(row.status || "")}</span>
+            </div>
+            <p style="margin:4px 0;">${escapeHtml(row.prompt_text || "(Chỉ ảnh đính kèm)")}</p>
+            ${row.summary ? `<p class="empty-note" style="margin:2px 0;">${escapeHtml(row.summary)}</p>` : ""}
+            <p class="empty-note" style="margin:2px 0 0;">${Number(row.actions_count || 0)} hành động · ${Number(row.image_count || 0)} ảnh · ${escapeHtml(String(row.created_at || "").replace("T", " ").slice(0, 19))}</p>
+          </article>
+        `).join("");
+      }
+    } catch (err) {
+      if (historyList) historyList.innerHTML = `<p class="empty-note">${escapeHtml(err.message)}</p>`;
+    }
+  }
+
+  document.querySelectorAll("[data-ai-sample]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      promptInput.value = btn.dataset.aiSample || "";
+      promptInput.focus();
+    });
+  });
+
+  imageInput?.addEventListener("change", async () => {
+    const files = Array.from(imageInput.files || []).slice(0, 3);
+    attachedImages = [];
+    for (const file of files) {
+      if (file.size > 5 * 1024 * 1024) {
+        showToast(`Ảnh ${file.name} vượt quá 5MB.`, true);
+        continue;
+      }
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Không đọc được file ảnh."));
+        reader.readAsDataURL(file);
+      });
+      const idx = dataUrl.indexOf(",");
+      if (idx > 0) {
+        attachedImages.push({
+          mime_type: file.type || "image/jpeg",
+          data_base64: dataUrl.slice(idx + 1),
+        });
+      }
+    }
+    renderAttachedImages();
+  });
+
+  imagesPreview?.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-ai-remove-img]");
+    if (!btn) return;
+    const idx = Number(btn.dataset.aiRemoveImg || -1);
+    if (idx >= 0) {
+      attachedImages.splice(idx, 1);
+      renderAttachedImages();
+    }
+  });
+
+  clearBtn?.addEventListener("click", () => {
+    promptInput.value = "";
+    if (imageInput) imageInput.value = "";
+    attachedImages = [];
+    currentPlanId = null;
+    renderAttachedImages();
+    resultPanel.hidden = true;
+  });
+
+  planBtn.addEventListener("click", async () => {
+    const promptText = String(promptInput.value || "").trim();
+    if (!promptText && !attachedImages.length) {
+      showToast("Vui lòng nhập yêu cầu hoặc đính kèm ít nhất 1 ảnh.", true);
+      return;
+    }
+    planBtn.disabled = true;
+    const oldLabel = planBtn.textContent;
+    planBtn.textContent = "AI đang phân tích...";
+    try {
+      const data = await apiRequest("/api/ai/plan", {
+        method: "POST",
+        body: JSON.stringify({ prompt: promptText, images: attachedImages }),
+      });
+      renderAiPlanResult(data);
+      await loadAiHistory();
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      planBtn.disabled = false;
+      planBtn.textContent = oldLabel;
+    }
+  });
+
+  executeBtn?.addEventListener("click", async () => {
+    if (!currentPlanId) return;
+    if (!window.confirm("Xác nhận thực thi các hành động đã đối soát lên hệ thống?")) return;
+    executeBtn.disabled = true;
+    try {
+      const data = await apiRequest("/api/ai/execute", {
+        method: "POST",
+        body: JSON.stringify({ plan_id: currentPlanId }),
+      });
+      showToast(data.message || "Đã thực thi thành công.");
+      if (statusBadge) statusBadge.textContent = "Đã thực thi";
+      if (confirmRow) confirmRow.hidden = true;
+      currentPlanId = null;
+      await loadAiHistory();
+      if (typeof syncStateFromServer === "function") {
+        await syncStateFromServer({ silent: true });
+      }
+    } catch (err) {
+      showToast(err.message, true);
+      executeBtn.disabled = false;
+    }
+  });
+
+  cancelBtn?.addEventListener("click", async () => {
+    if (!currentPlanId) {
+      resultPanel.hidden = true;
+      return;
+    }
+    try {
+      await apiRequest("/api/ai/cancel", {
+        method: "POST",
+        body: JSON.stringify({ plan_id: currentPlanId }),
+        showBusy: false,
+      });
+      showToast("Đã hủy kế hoạch Trợ lý AI.");
+    } catch (_err) {
+      // Ignore cancel errors
+    } finally {
+      currentPlanId = null;
+      resultPanel.hidden = true;
+      await loadAiHistory();
+    }
+  });
+
+  historyRefreshBtn?.addEventListener("click", () => {
+    void loadAiHistory();
+  });
+
+  document.addEventListener("click", (event) => {
+    if (event.target.closest('[data-menu="operations"]')) {
+      syncAiPanelRoleUi();
+      void loadAiHistory();
+    }
+  });
+})();
+
 

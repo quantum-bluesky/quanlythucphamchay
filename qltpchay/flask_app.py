@@ -20,10 +20,18 @@ from werkzeug.exceptions import HTTPException
 
 from .ai_assistant import (
     AI_ASSISTANT_PERMISSION,
+    AI_PLAN_TTL_SECONDS,
+    build_store_context_for_ai,
+    check_ai_rate_limit,
+    create_ai_plan_id,
+    execute_ai_action_plan,
     public_ai_config,
+    request_ai_action_plan,
     test_ai_connection,
     user_can_use_ai_assistant,
     validate_ai_base_url,
+    validate_ai_images,
+    validate_and_enrich_ai_plan,
 )
 from .auth import (
     AdminSessionManager,
@@ -1880,6 +1888,159 @@ def create_app(
             limit = 30
         store = current_app.extensions["qltpchay.store"]
         return jsonify({"history": store.list_operations_batch_history(limit=limit)})
+
+    # #Issue201: Trợ lý AI vận hành (Text + Ảnh, 2 bước Plan -> Confirm -> Execute, RBAC theo user)
+    def require_ai_assistant_session():
+        session, expired = current_app.extensions["qltpchay.admin_sessions"].resolve_session(
+            get_session_token(),
+            touch=True,
+        )
+        if not session:
+            msg = "Phiên đăng nhập đã hết hạn." if expired else "Vui lòng đăng nhập để sử dụng Trợ lý AI."
+            return None, (jsonify({"error": msg}), 401)
+        config = current_app.config["SYSTEM_CONFIG"]
+        role = str(session.get("role") or "user")
+        perms = session.get("permissions") or []
+        if not user_can_use_ai_assistant(ai_config=config.get("ai"), role=role, permissions=perms):
+            return None, (jsonify({"error": "Trợ lý AI đang tắt hoặc tài khoản của bạn chưa được cấp quyền sử dụng Trợ lý AI."}), 403)
+        return session, None
+
+    @app.post("/api/ai/plan")
+    @app.post(f"{admin_path}/api/ai/plan")
+    def create_ai_assistant_plan():
+        session, auth_error = require_ai_assistant_session()
+        if auth_error is not None:
+            return auth_error
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Dữ liệu yêu cầu không hợp lệ."}), 400
+        prompt_text = str(payload.get("prompt") or "").strip()
+        raw_images = payload.get("images") or []
+        if not prompt_text and not raw_images:
+            return jsonify({"error": "Vui lòng nhập yêu cầu hoặc đính kèm ít nhất 1 ảnh."}), 400
+        if len(prompt_text) > 4000:
+            return jsonify({"error": "Yêu cầu quá dài (tối đa 4.000 ký tự)."}), 400
+
+        username = str(session.get("username") or "").strip()
+        role = str(session.get("role") or "user")
+        perms = list(session.get("permissions") or [])
+        config = current_app.config["SYSTEM_CONFIG"]
+        ai_cfg = config.get("ai") or {}
+        store = current_app.extensions["qltpchay.store"]
+
+        try:
+            check_ai_rate_limit(username)
+            validated_images = validate_ai_images(raw_images)
+            context = build_store_context_for_ai(store)
+            can_adjust = role == "admin" or "inventory_adjust_manage" in set(perms)
+            raw_plan = request_ai_action_plan(
+                ai_config=ai_cfg,
+                prompt_text=prompt_text,
+                images=validated_images,
+                context=context,
+                can_adjust_inventory=can_adjust,
+            )
+            enriched = validate_and_enrich_ai_plan(
+                store=store,
+                raw_plan=raw_plan,
+                role=role,
+                permissions=perms,
+                max_actions=int(ai_cfg.get("max_actions_per_request") or 10),
+            )
+            plan_id = create_ai_plan_id()
+            status_val = "planned" if enriched["actions"] else "answered"
+            store.create_ai_assistant_log(
+                plan_id=plan_id,
+                username=username,
+                role=role,
+                prompt_text=prompt_text,
+                image_count=len(validated_images),
+                assistant_reply=enriched["reply"],
+                actions=enriched["actions"],
+                status=status_val,
+            )
+        except ValueError as error:
+            return jsonify({"error": str(error)}), 400
+        except Exception:
+            log_error("[Issue201] Unexpected error in /api/ai/plan", exc_info=True)
+            return jsonify({"error": "Không thể phân tích yêu cầu lúc này. Vui lòng thử lại."}), 500
+
+        return jsonify({
+            "plan_id": plan_id,
+            "status": status_val,
+            "reply": enriched["reply"],
+            "actions": enriched["actions"],
+            "warnings": enriched["warnings"],
+            "can_execute": enriched["can_execute"],
+            "expires_in_seconds": AI_PLAN_TTL_SECONDS,
+        })
+
+    @app.post("/api/ai/execute")
+    @app.post(f"{admin_path}/api/ai/execute")
+    def execute_ai_assistant_plan():
+        session, auth_error = require_ai_assistant_session()
+        if auth_error is not None:
+            return auth_error
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Dữ liệu xác nhận không hợp lệ."}), 400
+        plan_id = str(payload.get("plan_id") or "").strip()
+        if not plan_id:
+            return jsonify({"error": "Thiếu mã kế hoạch (plan_id)."}), 400
+        store = current_app.extensions["qltpchay.store"]
+        plan_record = store.get_ai_assistant_log(plan_id)
+        try:
+            outcome = execute_ai_action_plan(
+                store=store,
+                plan_record=plan_record,
+                actor_username=str(session.get("username") or "").strip(),
+                role=str(session.get("role") or "user"),
+                permissions=list(session.get("permissions") or []),
+            )
+        except ValueError as error:
+            return jsonify({"error": str(error)}), 400
+        return jsonify({
+            **outcome,
+            "summary": store.get_summary(),
+        })
+
+    @app.post("/api/ai/cancel")
+    @app.post(f"{admin_path}/api/ai/cancel")
+    def cancel_ai_assistant_plan():
+        session, auth_error = require_ai_assistant_session()
+        if auth_error is not None:
+            return auth_error
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Dữ liệu không hợp lệ."}), 400
+        plan_id = str(payload.get("plan_id") or "").strip()
+        store = current_app.extensions["qltpchay.store"]
+        plan_record = store.get_ai_assistant_log(plan_id)
+        if not plan_record:
+            return jsonify({"error": "Không tìm thấy kế hoạch cần hủy."}), 404
+        if session.get("role") != "admin" and plan_record.get("username") != session.get("username"):
+            return jsonify({"error": "Bạn không có quyền hủy kế hoạch của tài khoản khác."}), 403
+        if plan_record.get("status") == "planned":
+            store.update_ai_assistant_log_status(
+                plan_id=plan_id,
+                status="cancelled",
+                result={"message": "Người dùng đã hủy kế hoạch."},
+            )
+        return jsonify({"plan_id": plan_id, "status": "cancelled", "message": "Đã hủy kế hoạch Trợ lý AI."})
+
+    @app.get("/api/ai/history")
+    @app.get(f"{admin_path}/api/ai/history")
+    def get_ai_assistant_history():
+        session, auth_error = require_ai_assistant_session()
+        if auth_error is not None:
+            return auth_error
+        try:
+            limit = int(request.args.get("limit", "25"))
+        except ValueError:
+            limit = 25
+        store = current_app.extensions["qltpchay.store"]
+        filter_user = None if session.get("role") == "admin" else str(session.get("username") or "").strip()
+        return jsonify({"history": store.list_ai_assistant_logs(limit=limit, username=filter_user)})
 
     @app.post("/api/admin/restore")
     @app.post(f"{admin_path}/api/admin/restore")

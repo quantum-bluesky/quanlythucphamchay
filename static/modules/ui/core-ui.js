@@ -72,6 +72,10 @@ export function createCoreUi(deps) {
           ? `${button.dataset.baseLabel} (${pendingPurchaseCancelApprovals} hủy chờ duyệt)`
           : button.dataset.baseLabel;
       }
+      if (button.dataset.menu === "operations") {
+        const canSeeAiOrOps = Boolean(state.admin?.isAdmin || state.admin?.aiAssistantEnabled);
+        button.hidden = !canSeeAiOrOps;
+      }
       button.classList.toggle("is-active", button.dataset.menu === state.activeMenu);
       button.disabled = loginLocked && button.dataset.menu !== "admin";
     });

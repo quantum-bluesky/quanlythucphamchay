@@ -651,6 +651,25 @@ class InventoryStore:
 
                 CREATE INDEX IF NOT EXISTS idx_operations_batch_logs_created
                 ON operations_batch_logs(created_at DESC, id DESC);
+
+                -- #Issue201: Trợ lý AI vận hành - bảng nhật ký kế hoạch & thực thi
+                CREATE TABLE IF NOT EXISTS ai_assistant_logs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    plan_id TEXT NOT NULL UNIQUE,
+                    username TEXT NOT NULL DEFAULT '',
+                    role TEXT NOT NULL DEFAULT 'user',
+                    prompt_text TEXT NOT NULL DEFAULT '',
+                    image_count INTEGER NOT NULL DEFAULT 0,
+                    assistant_reply TEXT NOT NULL DEFAULT '',
+                    actions_json TEXT NOT NULL DEFAULT '[]',
+                    result_json TEXT NOT NULL DEFAULT '{}',
+                    status TEXT NOT NULL DEFAULT 'planned',
+                    created_at TEXT NOT NULL,
+                    executed_at TEXT
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_ai_assistant_logs_created
+                ON ai_assistant_logs(created_at DESC, id DESC);
                 """
             )
             columns = {
@@ -13993,6 +14012,159 @@ class InventoryStore:
                 "created_at": row["created_at"],
             })
         return history
+
+    # #Issue201: Lưu & tra cứu nhật ký Trợ lý AI vận hành
+    def create_ai_assistant_log(
+        self,
+        *,
+        plan_id: str,
+        username: str,
+        role: str,
+        prompt_text: str,
+        image_count: int,
+        assistant_reply: str,
+        actions: list[dict],
+        status: str = "planned",
+    ) -> dict:
+        created_at = utc_now_iso()
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO ai_assistant_logs(
+                    plan_id, username, role, prompt_text, image_count,
+                    assistant_reply, actions_json, result_json, status, created_at
+                )
+                VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    str(plan_id),
+                    str(username or "").strip(),
+                    str(role or "user").strip(),
+                    str(prompt_text or "")[:2000],
+                    max(0, int(image_count or 0)),
+                    str(assistant_reply or "")[:4000],
+                    json.dumps(actions or [], ensure_ascii=False),
+                    "{}",
+                    str(status or "planned"),
+                    created_at,
+                ),
+            )
+        return self.get_ai_assistant_log(plan_id) or {}
+
+    def get_ai_assistant_log(self, plan_id: str) -> dict | None:
+        clean_id = str(plan_id or "").strip()
+        if not clean_id:
+            return None
+        with self._connect() as connection:
+            row = connection.execute(
+                """
+                SELECT id, plan_id, username, role, prompt_text, image_count,
+                       assistant_reply, actions_json, result_json, status, created_at, executed_at
+                FROM ai_assistant_logs
+                WHERE plan_id = ?
+                """,
+                (clean_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        try:
+            actions = json.loads(row["actions_json"] or "[]")
+        except json.JSONDecodeError:
+            actions = []
+        try:
+            result_data = json.loads(row["result_json"] or "{}")
+        except json.JSONDecodeError:
+            result_data = {}
+        return {
+            "id": int(row["id"]),
+            "plan_id": row["plan_id"],
+            "username": row["username"],
+            "role": row["role"],
+            "prompt_text": row["prompt_text"],
+            "image_count": int(row["image_count"] or 0),
+            "assistant_reply": row["assistant_reply"],
+            "actions": actions if isinstance(actions, list) else [],
+            "result": result_data if isinstance(result_data, dict) else {},
+            "status": row["status"],
+            "created_at": row["created_at"],
+            "executed_at": row["executed_at"],
+        }
+
+    def update_ai_assistant_log_status(
+        self,
+        *,
+        plan_id: str,
+        status: str,
+        result: dict | None = None,
+    ) -> dict | None:
+        executed_at = utc_now_iso() if status in {"executed", "failed", "cancelled"} else None
+        with self._connect() as connection:
+            connection.execute(
+                """
+                UPDATE ai_assistant_logs
+                SET status = ?, result_json = ?, executed_at = COALESCE(?, executed_at)
+                WHERE plan_id = ?
+                """,
+                (
+                    str(status or "planned"),
+                    json.dumps(result or {}, ensure_ascii=False),
+                    executed_at,
+                    str(plan_id),
+                ),
+            )
+        return self.get_ai_assistant_log(plan_id)
+
+    def list_ai_assistant_logs(self, *, limit: int = 25, username: str | None = None) -> list[dict]:
+        safe_limit = max(1, min(100, int(limit or 25)))
+        with self._connect() as connection:
+            if username is not None:
+                rows = connection.execute(
+                    """
+                    SELECT id, plan_id, username, role, prompt_text, image_count,
+                           assistant_reply, actions_json, result_json, status, created_at, executed_at
+                    FROM ai_assistant_logs
+                    WHERE username = ?
+                    ORDER BY id DESC
+                    LIMIT ?
+                    """,
+                    (str(username).strip(), safe_limit),
+                ).fetchall()
+            else:
+                rows = connection.execute(
+                    """
+                    SELECT id, plan_id, username, role, prompt_text, image_count,
+                           assistant_reply, actions_json, result_json, status, created_at, executed_at
+                    FROM ai_assistant_logs
+                    ORDER BY id DESC
+                    LIMIT ?
+                    """,
+                    (safe_limit,),
+                ).fetchall()
+        logs: list[dict] = []
+        for row in rows:
+            try:
+                actions = json.loads(row["actions_json"] or "[]")
+            except json.JSONDecodeError:
+                actions = []
+            try:
+                result_data = json.loads(row["result_json"] or "{}")
+            except json.JSONDecodeError:
+                result_data = {}
+            logs.append({
+                "id": int(row["id"]),
+                "plan_id": row["plan_id"],
+                "username": row["username"],
+                "role": row["role"],
+                "prompt_text": row["prompt_text"],
+                "image_count": int(row["image_count"] or 0),
+                "assistant_reply": row["assistant_reply"],
+                "actions_count": len(actions) if isinstance(actions, list) else 0,
+                "status": row["status"],
+                "summary": result_data.get("message") or "",
+                "created_at": row["created_at"],
+                "executed_at": row["executed_at"],
+            })
+        return logs
 
     def create_database_backup(self) -> Path:
         BACKUP_DIR.mkdir(parents=True, exist_ok=True)

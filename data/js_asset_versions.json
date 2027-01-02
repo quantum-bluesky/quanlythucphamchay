@@ -1,9 +1,9 @@
 {
-  "app_version": "4.6.2",
+  "app_version": "4.6.3",
   "files": {
     "app.js": {
       "counter": 1,
-      "sha256": "fd86057a5f4abce8562b25f7bba9b2fd6e1582948b0acf272de68f1491e91c6c"
+      "sha256": "9943c410c0753b8a3a19448ba2787011b91d657429bb67fc10da80e7ccd8a6f7"
     },
     "bootstrap.js": {
       "counter": 1,
@@ -75,7 +75,7 @@
     },
     "modules/screen-config.js": {
       "counter": 1,
-      "sha256": "47ee6aa3440a6c605ef2872142fa301950fd684f46768f0a183646b8129d1bbc"
+      "sha256": "0ccfad78b0c595ec7d16116b26f1419d0beacde74ee1a5b16b28a7d81460c148"
     },
     "modules/sync-runtime.js": {
       "counter": 1,
@@ -87,7 +87,7 @@
     },
     "modules/ui/core-ui.js": {
       "counter": 1,
-      "sha256": "746e6dc9fcd6273ff1e40f6bccbc2a05319f34a3b4e906826163af6c133cb8f5"
+      "sha256": "efe9179e935e0c22dafd1a1eb3ddd37816e2dadf5a0d2655bf6a85b71c1be9b6"
     },
     "modules/ui/entities-ui.js": {
       "counter": 1,

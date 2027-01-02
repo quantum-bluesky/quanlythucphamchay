@@ -395,18 +395,20 @@ export const SCREEN_HELP = {
     ],
   },
   operations: {
-    title: "Portal Vận hành (Pha 2)",
-    overview: "Màn hình dành cho Master Admin để dán danh sách nhanh, tải file CSV/JSON, đối soát món mới/cập nhật cùng cảnh báo giá trước khi phê duyệt đẩy lên server.",
+    title: "Trợ lý AI Vận hành",
+    overview: "Nhập yêu cầu tiếng Việt tự nhiên hoặc đính kèm ảnh chụp hóa đơn/bảng giá để AI phân tích, lập kế hoạch đối soát trước khi thực thi theo đúng quyền của tài khoản đang đăng nhập.",
     steps: [
-      "Dán danh sách sản phẩm theo định dạng `Tên món | ĐVT | Giá nhập | Giá bán | Danh mục`, dán mảng JSON hoặc chọn file `.csv` / `.json`.",
-      "Bấm `Phân tích & Thẩm định` để hệ thống đối chiếu trực tiếp với dữ liệu trên server và hiển thị bảng phân loại Mới / Cập nhật cùng các cảnh báo rủi ro (giá bán < giá nhập, biến động giá >= 30%).",
-      "Rà soát kỹ bảng thẩm định, nhập ghi chú đợt vận hành nếu cần rồi bấm `Phê duyệt & Đẩy lên Server` để ghi dữ liệu và lưu nhật ký batch.",
+      "Nhập yêu cầu tự nhiên (xuất đơn bán/biếu 0đ, nhập hàng từ NCC, nhà dùng/điều chỉnh tồn, hoặc hỏi tồn kho & hạn sử dụng) và tùy chọn đính kèm tối đa 3 ảnh JPEG/PNG/WebP.",
+      "Bấm `Phân tích với AI` để xem câu trả lời và danh sách hành động đối soát kèm cảnh báo (thiếu tồn, giá 0đ, khách mới, thiếu quyền).",
+      "Kiểm tra kỹ kế hoạch rồi bấm `Xác nhận thực thi` (hoặc `Hủy kế hoạch`); AI không tự ghi dữ liệu nếu bạn chưa xác nhận.",
+      "Master Admin cấu hình kết nối Gemini/AI và bật/tắt quyền Trợ lý AI cho từng tài khoản nhân viên ở màn `Master Admin`; tài khoản thường chỉ thực thi được các nghiệp vụ nằm trong phạm vi quyền được cấp.",
       DESKTOP_MENU_HINT,
       MOBILE_FLOATING_HINT,
     ],
     related: [
-      { menu: "products", label: "Xem danh sách sản phẩm" },
-      { menu: "admin", label: "Mở Master Admin" },
+      { menu: "inventory", label: "Kiểm tra tồn kho" },
+      { menu: "orders", label: "Xem đơn hàng" },
+      { menu: "admin", label: "Cấu hình AI (Master Admin)" },
     ],
   },
   about: {
@@ -485,8 +487,8 @@ export const SCREEN_META = {
     subtitle: "Quản trị dữ liệu master, backup và restore hệ thống.",
   },
   operations: {
-    title: "Portal Vận hành (Pha 2)",
-    subtitle: "Nhập liệu nhanh, thẩm định đối soát mới/cập nhật, cảnh báo giá và phê duyệt hàng loạt.",
+    title: "Trợ lý AI Vận hành",
+    subtitle: "Ra lệnh tiếng Việt tự nhiên hoặc gửi ảnh, đối soát kế hoạch 2 bước theo quyền tài khoản.",
   },
   about: {
     title: "About ứng dụng",
