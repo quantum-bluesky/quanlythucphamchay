@@ -385,6 +385,91 @@ class AiUserCredentialsAndAuditTests(unittest.TestCase):
         self.assertEqual(tag2, "NOT_FOUND")
         self.assertIn("gemini-9.9-fake", msg_not_found)
 
+    @patch("qltpchay.ai_assistant.urllib.request.urlopen")
+    def test_issue204_list_available_models_and_model_only_update(self, mock_urlopen) -> None:
+        class _FakeResp:
+            status = 200
+
+            def __init__(self, body: dict) -> None:
+                self._raw = json.dumps(body).encode("utf-8")
+
+            def read(self, _n: int = -1) -> bytes:
+                return self._raw
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        mock_urlopen.return_value = _FakeResp(
+            {
+                "models": [
+                    {
+                        "name": "models/embedding-001",
+                        "displayName": "Embedding",
+                        "supportedGenerationMethods": ["embedContent"],
+                    },
+                    {
+                        "name": "models/gemini-3.5-flash",
+                        "displayName": "Gemini 3.5 Flash",
+                        "supportedGenerationMethods": ["generateContent"],
+                    },
+                    {
+                        "name": "models/gemini-2.5-pro",
+                        "displayName": "Gemini 2.5 Pro",
+                        "supportedGenerationMethods": ["generateContent"],
+                    },
+                ]
+            }
+        )
+
+        admin_client = self.app.test_client()
+        staff_client = self.app.test_client()
+        admin_client.post("/api/session/login", json={"username": "masteradmin", "password": "admin-password"})
+        staff_client.post("/api/session/login", json={"username": "staff_ai", "password": "staff-password"})
+
+        # Non-admin bị chặn ở endpoint admin models
+        self.assertIn(staff_client.post("/api/admin/ai-config/models", json={}).status_code, (401, 403))
+
+        # Admin tải danh sách model bằng key hệ thống đã lưu -> lọc đúng generateContent, không lộ key
+        adm_res = admin_client.post("/api/admin/ai-config/models", json={})
+        self.assertEqual(adm_res.status_code, 200)
+        self.assertNotIn("SYS_GEMINI_SECRET_KEY_123456", adm_res.get_data(as_text=True))
+        adm_models = [m["id"] for m in adm_res.get_json()["models"]]
+        self.assertEqual(adm_models, ["gemini-3.5-flash", "gemini-2.5-pro"])
+
+        # User đăng ký key cá nhân -> Admin duyệt -> User tải danh sách model không cần nhập lại key
+        personal_key = "AQ.AbMockPersonalKey987654321"
+        self.assertEqual(
+            staff_client.put(
+                "/api/ai/my-credential",
+                json={"account_label": "staff@gmail.com", "model": "gemini-2.5-pro", "api_key": personal_key},
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            admin_client.post(
+                "/api/admin/ai-credentials/staff_ai/review",
+                json={"decision": "approved"},
+            ).status_code,
+            200,
+        )
+        user_models_res = staff_client.post("/api/ai/my-credential/models", json={})
+        self.assertEqual(user_models_res.status_code, 200)
+        self.assertNotIn(personal_key, user_models_res.get_data(as_text=True))
+        self.assertEqual([m["id"] for m in user_models_res.get_json()["models"]], ["gemini-3.5-flash", "gemini-2.5-pro"])
+
+        # User đổi model sang gemini-3.5-flash mà để trống api_key -> giữ nguyên trạng thái approved!
+        upd_model = staff_client.put(
+            "/api/ai/my-credential",
+            json={"account_label": "staff@gmail.com", "model": "gemini-3.5-flash", "api_key": ""},
+        )
+        self.assertEqual(upd_model.status_code, 200)
+        cred = upd_model.get_json()["credential"]
+        self.assertEqual(cred["model"], "gemini-3.5-flash")
+        self.assertEqual(cred["status"], "approved")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -393,6 +393,9 @@ export function registerReportsAdminControllerEvents(contract) {
   const aiKeyState = document.getElementById("adminAiKeyState");
   const aiSaveButton = document.getElementById("adminAiConfigSaveButton");
   const aiReloadButton = document.getElementById("adminAiConfigReloadButton");
+  const aiLoadModelsButton = document.getElementById("adminAiLoadModelsButton");
+  const aiModelPickerWrap = document.getElementById("adminAiModelPickerWrap");
+  const aiModelPicker = document.getElementById("adminAiModelPicker");
   const aiTestButton = document.getElementById("adminAiTestButton");
   const aiUsersList = document.getElementById("adminAiUsersList");
   const aiUsersSaveButton = document.getElementById("adminAiUsersSaveButton");
@@ -713,6 +716,66 @@ export function registerReportsAdminControllerEvents(contract) {
       actions.showToast(error.message, true);
     } finally {
       if (aiSaveButton) aiSaveButton.disabled = false;
+    }
+  });
+
+  aiModelPicker?.addEventListener("change", () => {
+    const picked = String(aiModelPicker.value || "").trim();
+    if (picked) {
+      setAiField("model", picked);
+    }
+  });
+
+  aiLoadModelsButton?.addEventListener("click", async () => {
+    aiLoadModelsButton.disabled = true;
+    const oldText = aiLoadModelsButton.textContent;
+    aiLoadModelsButton.textContent = "Đang tải danh sách model...";
+    if (aiConfigStatus) aiConfigStatus.textContent = "Đang kiểm tra API Key và tải danh sách model khả dụng...";
+    try {
+      const fd = aiConfigForm ? new FormData(aiConfigForm) : null;
+      const data = await actions.apiRequest("/api/admin/ai-config/models", {
+        method: "POST",
+        body: JSON.stringify({
+          provider: String(fd?.get("provider") || "gemini"),
+          base_url: String(fd?.get("base_url") || "").trim(),
+          api_key: String(fd?.get("api_key") || "").trim(),
+        }),
+        showBusy: false,
+      });
+      const models = Array.isArray(data.models) ? data.models : [];
+      const currentModel = String(fd?.get("model") || "").trim();
+      const datalist = document.getElementById("aiGeminiModelSuggestions");
+      if (datalist && models.length) {
+        datalist.innerHTML = models
+          .map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.display_name || m.id)}</option>`)
+          .join("");
+      }
+      if (aiModelPicker && aiModelPickerWrap) {
+        if (models.length) {
+          aiModelPicker.innerHTML = [
+            '<option value="">-- Chọn model khả dụng --</option>',
+            ...models.map(
+              (m) =>
+                `<option value="${escapeHtml(m.id)}"${m.id === currentModel ? " selected" : ""}>${escapeHtml(m.id)}${m.display_name && m.display_name !== m.id ? ` (${escapeHtml(m.display_name)})` : ""}</option>`
+            ),
+          ].join("");
+          aiModelPickerWrap.hidden = false;
+          if (!models.some((m) => m.id === currentModel)) {
+            setAiField("model", models[0].id);
+            aiModelPicker.value = models[0].id;
+          }
+        } else {
+          aiModelPickerWrap.hidden = true;
+        }
+      }
+      if (aiConfigStatus) aiConfigStatus.textContent = data.message || `Tìm thấy ${models.length} model khả dụng.`;
+      actions.showToast(data.message || `Đã tải ${models.length} model khả dụng.`);
+    } catch (error) {
+      if (aiConfigStatus) aiConfigStatus.textContent = error.message;
+      actions.showToast(error.message, true);
+    } finally {
+      aiLoadModelsButton.disabled = false;
+      aiLoadModelsButton.textContent = oldText;
     }
   });
 

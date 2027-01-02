@@ -8880,7 +8880,11 @@ document.getElementById('publicHomeBtn')?.addEventListener('click', (e) => {
   const myCredForm = document.getElementById("aiMyCredentialForm");
   const myCredAccountInput = document.getElementById("aiMyCredAccountLabel");
   const myCredModelInput = document.getElementById("aiMyCredModel");
+  const myCredModelPickerWrap = document.getElementById("aiMyCredModelPickerWrap");
+  const myCredModelPicker = document.getElementById("aiMyCredModelPicker");
+  const myCredModelStatus = document.getElementById("aiMyCredModelStatus");
   const myCredApiKeyInput = document.getElementById("aiMyCredApiKey");
+  const myCredLoadModelsBtn = document.getElementById("aiMyCredLoadModelsBtn");
   const myCredDeleteBtn = document.getElementById("aiMyCredDeleteBtn");
 
   if (!promptInput || !planBtn || !resultPanel || !actionsList) {
@@ -8896,6 +8900,12 @@ document.getElementById('publicHomeBtn')?.addEventListener('click', (e) => {
     }
     if (keyModeSelect) {
       keyModeSelect.hidden = !Boolean(allowOwn);
+    }
+    if (myCredApiKeyInput) {
+      myCredApiKeyInput.required = !Boolean(cred);
+      myCredApiKeyInput.placeholder = cred
+        ? "Để trống nếu chỉ đổi Model (nhập key mới sẽ cần Admin duyệt lại)"
+        : "Key Google AI Studio (AIza...) hoặc Vertex AI Express (AQ....)";
     }
     if (!myCredStatusBox) return;
     if (!cred) {
@@ -9054,6 +9064,72 @@ document.getElementById('publicHomeBtn')?.addEventListener('click', (e) => {
       showToast(data.message || "Đã gửi đăng ký tài khoản Gemini cá nhân chờ Admin duyệt.");
     } catch (err) {
       showToast(err.message, true);
+    }
+  });
+
+  myCredModelPicker?.addEventListener("change", () => {
+    const picked = String(myCredModelPicker.value || "").trim();
+    if (picked && myCredModelInput) {
+      myCredModelInput.value = picked;
+    }
+  });
+
+  myCredLoadModelsBtn?.addEventListener("click", async () => {
+    myCredLoadModelsBtn.disabled = true;
+    const oldText = myCredLoadModelsBtn.textContent;
+    myCredLoadModelsBtn.textContent = "Đang tải danh sách model...";
+    if (myCredModelStatus) {
+      myCredModelStatus.hidden = false;
+      myCredModelStatus.textContent = "Đang kiểm tra API Key và tải danh sách model khả dụng...";
+    }
+    try {
+      const apiKey = String(myCredApiKeyInput?.value || "").trim();
+      const currentModel = String(myCredModelInput?.value || "").trim();
+      const data = await apiRequest("/api/ai/my-credential/models", {
+        method: "POST",
+        body: JSON.stringify({ api_key: apiKey, model: currentModel }),
+        showBusy: false,
+      });
+      const models = Array.isArray(data.models) ? data.models : [];
+      const datalist = document.getElementById("aiGeminiModelSuggestions");
+      if (datalist && models.length) {
+        datalist.innerHTML = models
+          .map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.display_name || m.id)}</option>`)
+          .join("");
+      }
+      if (myCredModelPicker && myCredModelPickerWrap) {
+        if (models.length) {
+          myCredModelPicker.innerHTML = [
+            '<option value="">-- Chọn model khả dụng --</option>',
+            ...models.map(
+              (m) =>
+                `<option value="${escapeHtml(m.id)}"${m.id === currentModel ? " selected" : ""}>${escapeHtml(m.id)}${m.display_name && m.display_name !== m.id ? ` (${escapeHtml(m.display_name)})` : ""}</option>`
+            ),
+          ].join("");
+          myCredModelPickerWrap.hidden = false;
+          if (myCredModelInput && !models.some((m) => m.id === currentModel)) {
+            myCredModelInput.value = models[0].id;
+            myCredModelPicker.value = models[0].id;
+          }
+        } else {
+          myCredModelPickerWrap.hidden = true;
+        }
+      }
+      const msg = data.message || `Tìm thấy ${models.length} model khả dụng.`;
+      if (myCredModelStatus) {
+        myCredModelStatus.hidden = false;
+        myCredModelStatus.textContent = msg;
+      }
+      showToast(msg);
+    } catch (err) {
+      if (myCredModelStatus) {
+        myCredModelStatus.hidden = false;
+        myCredModelStatus.textContent = err.message;
+      }
+      showToast(err.message, true);
+    } finally {
+      myCredLoadModelsBtn.disabled = false;
+      myCredLoadModelsBtn.textContent = oldText;
     }
   });
 

@@ -1293,12 +1293,16 @@
               </label>
               <label for="adminAiBaseUrl">URL máy chủ AI (HTTPS)<input id="adminAiBaseUrl" name="base_url" type="url" autocomplete="off" placeholder="https://generativelanguage.googleapis.com/v1beta"></label>
               <label for="adminAiModel">Model AI<input id="adminAiModel" name="model" type="text" list="aiGeminiModelSuggestions" autocomplete="off" placeholder="gemini-2.5-flash" required></label>
+              <label id="adminAiModelPickerWrap" for="adminAiModelPicker" hidden>
+                Chọn nhanh model khả dụng từ máy chủ AI
+                <select id="adminAiModelPicker"></select>
+              </label>
               <datalist id="aiGeminiModelSuggestions">
                 <option value="gemini-2.5-flash"></option>
                 <option value="gemini-2.5-flash-lite"></option>
                 <option value="gemini-3.5-flash"></option>
                 <option value="gemini-3.5-flash-lite"></option>
-                <option value="gemini-3-flash-preview"></option>
+                <option value="gemini-3.8-flash"></option>
                 <option value="gemini-2.5-pro"></option>
               </datalist>
               <label for="adminAiApiKey">API Key hệ thống<input id="adminAiApiKey" name="api_key" type="password" autocomplete="new-password" placeholder="Để trống nếu giữ API Key đã lưu"></label>
@@ -1307,8 +1311,9 @@
               <label for="adminAiMaxActions">Số hành động tối đa / lượt<input id="adminAiMaxActions" name="max_actions_per_request" type="number" min="1" max="30" value="10"></label>
               <div class="row-actions">
                 <button id="adminAiConfigSaveButton" type="submit" class="primary-button compact-button">Lưu cấu hình AI</button>
-                <button type="button" id="adminAiConfigReloadButton" class="ghost-button compact-button">Tải lại</button>
+                <button type="button" id="adminAiLoadModelsButton" class="secondary-button compact-button">Kiểm tra &amp; tải danh sách model khả dụng</button>
                 <button type="button" id="adminAiTestButton" class="ghost-button compact-button">Kiểm tra kết nối AI</button>
+                <button type="button" id="adminAiConfigReloadButton" class="ghost-button compact-button">Tải lại</button>
               </div>
             </form>
             <p id="adminAiConfigStatus" class="panel-note" role="status" aria-live="polite">Chưa tải cấu hình AI.</p>
@@ -1659,12 +1664,18 @@
               <span>Model Gemini (mã model chuẩn, VD: gemini-2.5-flash)</span>
               <input id="aiMyCredModel" name="model" type="text" list="aiGeminiModelSuggestions" value="gemini-2.5-flash" required>
             </label>
+            <label id="aiMyCredModelPickerWrap" hidden>
+              <span>Chọn nhanh model khả dụng của tài khoản bạn</span>
+              <select id="aiMyCredModelPicker"></select>
+            </label>
             <label>
               <span>Gemini API Key cá nhân (mã hóa bảo mật)</span>
-              <input id="aiMyCredApiKey" name="api_key" type="password" autocomplete="new-password" placeholder="Key Google AI Studio (AIza...) hoặc Vertex AI Express (AQ....)" required>
+              <input id="aiMyCredApiKey" name="api_key" type="password" autocomplete="new-password" placeholder="Key Google AI Studio (AIza...) hoặc Vertex AI Express (AQ....)">
             </label>
+            <p id="aiMyCredModelStatus" class="empty-note" style="margin: 0;" role="status" aria-live="polite" hidden></p>
             <div class="action-row" style="display: flex; gap: 8px; flex-wrap: wrap;">
-              <button type="submit" id="aiMyCredSubmitBtn" class="primary-button compact-button">Gửi Admin phê duyệt</button>
+              <button type="submit" id="aiMyCredSubmitBtn" class="primary-button compact-button">Lưu / Gửi Admin phê duyệt</button>
+              <button type="button" id="aiMyCredLoadModelsBtn" class="secondary-button compact-button">Kiểm tra &amp; tải danh sách model khả dụng</button>
               <button type="button" id="aiMyCredDeleteBtn" class="danger-button compact-button" hidden>Gỡ kết nối</button>
             </div>
           </form>

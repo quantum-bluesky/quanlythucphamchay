@@ -14243,6 +14243,7 @@ class InventoryStore:
         encrypted_api_key: str,
         key_hint: str,
         provider: str = "gemini",
+        preserve_approval: bool = False,
     ) -> dict:
         clean_user = str(username or "").strip()
         if not clean_user:
@@ -14265,6 +14266,16 @@ class InventoryStore:
                     VALUES(?, ?, ?, ?, ?, ?, 'pending_approval', '', '', ?, ?, NULL)
                     """,
                     (clean_user, provider, clean_label, clean_model, encrypted_api_key, key_hint, now, now),
+                )
+            elif preserve_approval:
+                # #Issue204: Chỉ đổi tên model mà giữ nguyên API key & tài khoản đã duyệt
+                connection.execute(
+                    """
+                    UPDATE ai_user_credentials
+                    SET model = ?, updated_at = ?
+                    WHERE username = ?
+                    """,
+                    (clean_model, now, clean_user),
                 )
             else:
                 # Mỗi lần đổi API key/tài khoản cá nhân bắt buộc quay về pending_approval để Admin duyệt lại

@@ -561,6 +561,207 @@ def test_ai_connection(ai_config: dict | None) -> dict:
     }
 
 
+def list_available_ai_models(
+    ai_config: dict | None,
+    *,
+    api_key_override: str = "",
+) -> dict:
+    """#Issue204: Kiểm tra API key và tải danh sách model khả dụng từ máy chủ AI (không trả key ra client)."""
+    normalized = _normalize_ai_config(ai_config or {})
+    provider = normalized["provider"]
+    timeout = min(20, int(normalized["timeout_seconds"]))
+    try:
+        base_url = validate_ai_base_url(normalized["base_url"], allow_local=False)
+    except ValueError as err:
+        return {"ok": False, "provider": provider, "models": [], "message": str(err)}
+
+    clean_override = str(api_key_override or "").strip()
+    if clean_override:
+        api_key = clean_override
+        key_source = "override"
+    else:
+        api_key, key_source = resolve_effective_ai_api_key(normalized)
+    if not api_key:
+        return {
+            "ok": False,
+            "provider": provider,
+            "models": [],
+            "message": "Chưa có API Key để kiểm tra. Hãy nhập API Key hoặc lưu cấu hình trước.",
+        }
+
+    if provider == "gemini":
+        is_vertex_url = "aiplatform.googleapis.com" in base_url.lower()
+        if not is_vertex_url:
+            list_url = f"{base_url}/models?pageSize=100"
+            req = urllib.request.Request(
+                list_url,
+                headers={"x-goog-api-key": api_key, "Accept": "application/json"},
+                method="GET",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    raw_body = resp.read(1024 * 1024).decode("utf-8", errors="replace")
+                    payload = json.loads(raw_body)
+                raw_models = payload.get("models") if isinstance(payload, dict) else []
+                models: list[dict] = []
+                for item in (raw_models or []):
+                    if not isinstance(item, dict):
+                        continue
+                    methods = item.get("supportedGenerationMethods") or []
+                    if methods and "generateContent" not in methods:
+                        continue
+                    mid = normalize_ai_model_id(str(item.get("name") or ""))
+                    if not mid:
+                        continue
+                    display = str(item.get("displayName") or mid).strip()
+                    models.append({"id": mid, "display_name": display})
+                # Ưu tiên model gemini & flash lên đầu cho dễ chọn trên mobile
+                models.sort(
+                    key=lambda m: (
+                        0 if m["id"].startswith("gemini-") else 1,
+                        0 if "flash" in m["id"] else 1,
+                        m["id"],
+                    )
+                )
+                log_info(
+                    f"[Issue204] Listed {len(models)} Gemini models (key_source={key_source})."
+                )
+                return {
+                    "ok": True,
+                    "provider": provider,
+                    "source": "gemini_api",
+                    "models": models,
+                    "message": (
+                        f"Kết nối thành công! Tìm thấy {len(models)} model hỗ trợ Trợ lý AI."
+                        if models
+                        else "Kết nối thành công nhưng tài khoản chưa trả về model hỗ trợ generateContent."
+                    ),
+                }
+            except urllib.error.HTTPError as err:
+                code = int(getattr(err, "code", 0) or 0)
+                err_body = ""
+                try:
+                    err_body = err.read(16384).decode("utf-8", errors="replace")
+                except Exception:
+                    pass
+                is_key_mismatch = is_vertex_express_api_key(api_key) and (
+                    code in (401, 403)
+                    or (code == 400 and ("API_KEY_INVALID" in err_body or "api key not valid" in err_body.lower()))
+                )
+                if not is_key_mismatch:
+                    msg, diag_tag = _classify_ai_http_error(
+                        code, err_body, model=normalized["model"], provider=provider
+                    )
+                    log_error(
+                        f"[Issue204] List Gemini models HTTP error: status={code} reason={diag_tag}",
+                        exc_info=True,
+                    )
+                    return {"ok": False, "provider": provider, "models": [], "message": msg}
+            except Exception:
+                log_error("[Issue204] List Gemini models network error", exc_info=True)
+                return {
+                    "ok": False,
+                    "provider": provider,
+                    "models": [],
+                    "message": "Không thể kết nối tới máy chủ AI. Kiểm tra mạng hoặc URL cấu hình.",
+                }
+
+        # Vertex AI Express Mode không hỗ trợ GET /models -> kiểm tra nhanh bằng :countTokens
+        suggested = [
+            "gemini-3.8-flash",
+            "gemini-3.5-flash",
+            "gemini-3.5-flash-lite",
+            "gemini-3-flash-preview",
+            "gemini-2.5-flash",
+        ]
+        probe_candidates = [normalize_ai_model_id(normalized["model"])] + [
+            m for m in suggested if m != normalize_ai_model_id(normalized["model"])
+        ]
+        verified_models: list[dict] = []
+        last_err: tuple[int, str] | None = None
+        for cand in probe_candidates[:4]:
+            t_url, _ = _build_gemini_endpoint(base_url, cand, api_key, action="get_model", force_vertex=True)
+            req = urllib.request.Request(
+                t_url,
+                data=json.dumps({"contents": [{"role": "user", "parts": [{"text": "ping"}]}]}).encode("utf-8"),
+                headers={
+                    "Content-Type": "application/json",
+                    "x-goog-api-key": api_key,
+                    "Accept": "application/json",
+                },
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=min(10, timeout)):
+                    verified_models.append({"id": cand, "display_name": f"{cand} (Vertex Express ✓)"})
+            except urllib.error.HTTPError as err:
+                code = int(getattr(err, "code", 0) or 0)
+                err_body = ""
+                try:
+                    err_body = err.read(8192).decode("utf-8", errors="replace")
+                except Exception:
+                    pass
+                last_err = (code, err_body)
+                if code in (401, 403):
+                    break
+            except Exception:
+                continue
+        if verified_models:
+            return {
+                "ok": True,
+                "provider": provider,
+                "source": "vertex_express_probe",
+                "models": verified_models,
+                "message": f"Key Vertex AI Express hợp lệ! Đã xác minh {len(verified_models)} model khả dụng.",
+            }
+        code, err_body = last_err or (403, "")
+        msg, _tag = _classify_ai_http_error(code, err_body, model=normalized["model"], provider=provider)
+        return {"ok": False, "provider": provider, "models": [], "message": msg}
+
+    # OpenAI-compatible GET /models
+    req = urllib.request.Request(
+        f"{base_url}/models",
+        headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw_body = resp.read(1024 * 1024).decode("utf-8", errors="replace")
+            payload = json.loads(raw_body)
+        raw_items = payload.get("data") if isinstance(payload, dict) else []
+        models = [
+            {"id": str(item.get("id") or "").strip(), "display_name": str(item.get("id") or "").strip()}
+            for item in (raw_items or [])
+            if isinstance(item, dict) and str(item.get("id") or "").strip()
+        ]
+        models.sort(key=lambda m: m["id"])
+        return {
+            "ok": True,
+            "provider": provider,
+            "source": "openai_compatible",
+            "models": models[:150],
+            "message": f"Kết nối thành công! Tìm thấy {len(models)} model khả dụng.",
+        }
+    except urllib.error.HTTPError as err:
+        code = int(getattr(err, "code", 0) or 0)
+        err_body = ""
+        try:
+            err_body = err.read(16384).decode("utf-8", errors="replace")
+        except Exception:
+            pass
+        msg, diag_tag = _classify_ai_http_error(code, err_body, model=normalized["model"], provider=provider)
+        log_error(f"[Issue204] List OpenAI models HTTP error: status={code} reason={diag_tag}", exc_info=True)
+        return {"ok": False, "provider": provider, "models": [], "message": msg}
+    except Exception:
+        log_error("[Issue204] List OpenAI models network error", exc_info=True)
+        return {
+            "ok": False,
+            "provider": provider,
+            "models": [],
+            "message": "Không thể kết nối tới máy chủ AI. Kiểm tra mạng hoặc URL cấu hình.",
+        }
+
+
 def build_store_context_for_ai(store) -> dict:
     """Thu thập ngữ cảnh kho rút gọn & an toàn (không chứa secrets/passwords)."""
     vn_today = (datetime.now(timezone.utc) + timedelta(hours=7)).strftime("%Y-%m-%d")

@@ -24,8 +24,10 @@ from .ai_assistant import (
     build_store_context_for_ai,
     check_ai_rate_limit,
     create_ai_plan_id,
+    decrypt_ai_secret,
     encrypt_ai_secret,
     execute_ai_action_plan,
+    list_available_ai_models,
     mask_api_key,
     normalize_ai_model_id,
     public_ai_config,
@@ -1529,6 +1531,31 @@ def create_app(
             "environment": APP_ENV,
         }), (200 if result.get("ok") else 400)
 
+    @app.post("/api/admin/ai-config/models")
+    @app.post(f"{admin_path}/api/admin/ai-config/models")
+    def list_admin_ai_models():
+        auth_error = require_admin_session()
+        if auth_error is not None:
+            return auth_error
+        payload = request.get_json(silent=True) or {}
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Dữ liệu kiểm tra model không hợp lệ."}), 400
+        config = current_app.config["SYSTEM_CONFIG"]
+        current_ai = dict(config.get("ai") or {})
+        provider = str(payload.get("provider") or current_ai.get("provider") or "gemini").strip().lower()
+        if provider not in {"gemini", "openai_compatible"}:
+            return jsonify({"error": "Nhà cung cấp AI không hợp lệ."}), 400
+        default_base = (
+            "https://generativelanguage.googleapis.com/v1beta"
+            if provider == "gemini"
+            else "https://api.openai.com/v1"
+        )
+        raw_base = str(payload.get("base_url") or current_ai.get("base_url") or default_base).strip()
+        override_key = str(payload.get("api_key") or "").strip()
+        probe_cfg = {**current_ai, "provider": provider, "base_url": raw_base}
+        result = list_available_ai_models(probe_cfg, api_key_override=override_key)
+        return jsonify({**result, "environment": APP_ENV}), (200 if result.get("ok") else 400)
+
     @app.put("/api/admin/ai-users")
     @app.put(f"{admin_path}/api/admin/ai-users")
     def update_admin_ai_users():
@@ -2061,14 +2088,49 @@ def create_app(
         account_label = str(payload.get("account_label") or "").strip()
         model = normalize_ai_model_id(str(payload.get("model") or "gemini-2.5-flash").strip())
         raw_api_key = str(payload.get("api_key") or "").strip()
-        if not account_label:
-            return jsonify({"error": "Vui lòng nhập email hoặc tên tài khoản Google Gemini của bạn."}), 400
-        if not raw_api_key or len(raw_api_key) < 12:
-            return jsonify({"error": "API Key Gemini cá nhân không hợp lệ (quá ngắn hoặc để trống)."}), 400
-
         username = str(session.get("username") or "").strip()
         role = str(session.get("role") or "user")
         store = current_app.extensions["qltpchay.store"]
+        existing = store.get_ai_user_credential(username, include_secret=True)
+
+        if not account_label:
+            if existing and existing.get("account_label"):
+                account_label = str(existing.get("account_label") or "").strip()
+            else:
+                return jsonify({"error": "Vui lòng nhập email hoặc tên tài khoản Google Gemini của bạn."}), 400
+
+        if not raw_api_key:
+            # #Issue204: Cho phép đổi model mà không phải dán lại API key đã lưu (giữ trạng thái duyệt nếu không đổi tài khoản)
+            if not existing or not existing.get("encrypted_api_key"):
+                return jsonify({"error": "API Key Gemini cá nhân không hợp lệ (quá ngắn hoặc để trống)."}), 400
+            same_label = account_label.lower() == str(existing.get("account_label") or "").strip().lower()
+            saved = store.upsert_ai_user_credential(
+                username=username,
+                account_label=account_label,
+                model=model,
+                encrypted_api_key=str(existing.get("encrypted_api_key") or ""),
+                key_hint=str(existing.get("key_hint") or ""),
+                provider="gemini",
+                preserve_approval=same_label,
+            )
+            store.record_ai_audit_event(
+                event_type="user_credential_model_updated" if same_label else "user_credential_submitted",
+                actor_username=username,
+                actor_role=role,
+                target_username=username,
+                key_source="user_own",
+                summary=f"User {username} cập nhật model Gemini cá nhân sang '{model}'.",
+            )
+            msg = (
+                f"Đã cập nhật model Gemini cá nhân sang '{model}'."
+                if same_label
+                else "Đã gửi cập nhật tài khoản Gemini cá nhân chờ Master Admin phê duyệt."
+            )
+            return jsonify({"message": msg, "credential": saved})
+
+        if len(raw_api_key) < 12:
+            return jsonify({"error": "API Key Gemini cá nhân không hợp lệ (quá ngắn hoặc để trống)."}), 400
+
         encrypted = encrypt_ai_secret(raw_api_key)
         hint = mask_api_key(raw_api_key)
         saved = store.upsert_ai_user_credential(
@@ -2085,12 +2147,51 @@ def create_app(
             actor_role=role,
             target_username=username,
             key_source="user_own",
-            summary=f"User {username} đăng ký tài khoản Gemini cá nhân ({account_label}, {hint}) chờ Admin duyệt.",
+            summary=f"User {username} đăng ký tài khoản Gemini cá nhân ({account_label}, {hint}, model={model}) chờ Admin duyệt.",
         )
         return jsonify({
             "message": "Đã gửi đăng ký tài khoản Gemini cá nhân. Vui lòng chờ Master Admin phê duyệt trước khi sử dụng.",
             "credential": saved,
         })
+
+    @app.post("/api/ai/my-credential/models")
+    @app.post(f"{admin_path}/api/ai/my-credential/models")
+    def list_my_ai_credential_models():
+        session, auth_error = require_ai_assistant_session()
+        if auth_error is not None:
+            return auth_error
+        config = current_app.config["SYSTEM_CONFIG"]
+        allow_own = bool((config.get("ai") or {}).get("allow_user_own_gemini_key", False))
+        if not allow_own:
+            return jsonify({"error": "Master Admin chưa bật tính năng dùng tài khoản Gemini cá nhân."}), 403
+        payload = request.get_json(silent=True) or {}
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Dữ liệu kiểm tra model không hợp lệ."}), 400
+        username = str(session.get("username") or "").strip()
+        try:
+            check_ai_rate_limit(username)
+        except ValueError as err:
+            return jsonify({"error": str(err)}), 429
+        raw_api_key = str(payload.get("api_key") or "").strip()
+        store = current_app.extensions["qltpchay.store"]
+        existing = store.get_ai_user_credential(username, include_secret=True)
+        if not raw_api_key and existing and existing.get("encrypted_api_key"):
+            raw_api_key = decrypt_ai_secret(str(existing.get("encrypted_api_key") or ""))
+        if not raw_api_key:
+            return jsonify({"error": "Vui lòng nhập API Key Gemini cá nhân hoặc lưu kết nối trước khi tải danh sách model."}), 400
+        probe_model = normalize_ai_model_id(
+            str(payload.get("model") or (existing or {}).get("model") or "gemini-2.5-flash")
+        )
+        result = list_available_ai_models(
+            {
+                "provider": "gemini",
+                "base_url": "https://generativelanguage.googleapis.com/v1beta",
+                "model": probe_model,
+                "timeout_seconds": 20,
+            },
+            api_key_override=raw_api_key,
+        )
+        return jsonify(result), (200 if result.get("ok") else 400)
 
     @app.delete("/api/ai/my-credential")
     @app.delete(f"{admin_path}/api/ai/my-credential")
