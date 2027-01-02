@@ -43,6 +43,7 @@ class AiConfigAndPermissionsTests(unittest.TestCase):
         save_system_config(self.config, config_path=self.config_path)
         loaded = load_system_config(self.config_path)
         loaded["config_path"] = str(self.config_path)
+        loaded["asset_versions_path"] = str(self.root / "js_asset_versions.json")
         self.app = create_app(database_path=self.db_path, store=self.store, system_config=loaded)
         self.client = self.app.test_client()
 

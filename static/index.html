@@ -1284,6 +1284,7 @@
             <p class="cart-line-note">Cấu hình được lưu vào file runtime (ngoài Git) và ưu tiên biến môi trường <code>AI_API_KEY</code> nếu có. API Key đã lưu không bao giờ hiển thị lại; để trống ô khóa nếu muốn giữ nguyên.</p>
             <form id="adminAiConfigForm" class="admin-mail-config-form">
               <label class="checkbox-label"><input id="adminAiEnabled" name="enabled" type="checkbox"> Bật Trợ lý AI toàn hệ thống</label>
+              <label class="checkbox-label"><input id="adminAiAllowOwnKey" name="allow_user_own_gemini_key" type="checkbox"> Cho phép user đăng ký &amp; dùng tài khoản / API Key Gemini cá nhân (cần Master Admin phê duyệt)</label>
               <label for="adminAiProvider">Nhà cung cấp AI
                 <select id="adminAiProvider" name="provider">
                   <option value="gemini">Google Gemini API (Khuyên dùng - tiếng Việt &amp; đọc ảnh)</option>
@@ -1292,7 +1293,7 @@
               </label>
               <label for="adminAiBaseUrl">URL máy chủ AI (HTTPS)<input id="adminAiBaseUrl" name="base_url" type="url" autocomplete="off" placeholder="https://generativelanguage.googleapis.com/v1beta"></label>
               <label for="adminAiModel">Model AI<input id="adminAiModel" name="model" type="text" autocomplete="off" placeholder="gemini-2.5-flash" required></label>
-              <label for="adminAiApiKey">API Key<input id="adminAiApiKey" name="api_key" type="password" autocomplete="new-password" placeholder="Để trống nếu giữ API Key đã lưu"></label>
+              <label for="adminAiApiKey">API Key hệ thống<input id="adminAiApiKey" name="api_key" type="password" autocomplete="new-password" placeholder="Để trống nếu giữ API Key đã lưu"></label>
               <p id="adminAiKeyState" class="panel-note" role="status">Đang tải trạng thái API Key...</p>
               <label for="adminAiTimeout">Timeout (giây)<input id="adminAiTimeout" name="timeout_seconds" type="number" min="5" max="120" value="35"></label>
               <label for="adminAiMaxActions">Số hành động tối đa / lượt<input id="adminAiMaxActions" name="max_actions_per_request" type="number" min="1" max="30" value="10"></label>
@@ -1316,6 +1317,67 @@
               <button type="button" id="adminAiUsersSaveButton" class="secondary-button compact-button">Lưu phân quyền AI cho User</button>
             </div>
             <p id="adminAiUsersStatus" class="panel-note" role="status" aria-live="polite"></p>
+          </section>
+
+          <section class="sales-card" id="adminAiMonitoringSection">
+            <div class="subheading">
+              <div>
+                <p class="panel-kicker">Giám sát &amp; Kiểm soát Trợ lý AI</p>
+                <h3>Phê duyệt Gemini cá nhân · Thống kê User · Activity &amp; Audit Log</h3>
+              </div>
+              <button type="button" id="adminAiAuditReloadButton" class="ghost-button compact-button">Tải lại giám sát</button>
+            </div>
+            <div style="margin-top: 8px;">
+              <h4 style="margin: 0 0 6px;">1. Phê duyệt tài khoản Gemini cá nhân của User</h4>
+              <p class="panel-note" style="margin-top: 0;">User tự plugin tài khoản/API Key Gemini cá nhân bắt buộc chờ Master Admin phê duyệt mới được sử dụng.</p>
+              <div id="adminAiCredentialsList" class="report-list"></div>
+            </div>
+            <hr style="border: 0; border-top: 1px solid var(--line, #e5e7eb); margin: 14px 0;">
+            <div>
+              <h4 style="margin: 0 0 6px;">2. Thống kê sử dụng AI theo User</h4>
+              <div id="adminAiUsageList" class="report-list"></div>
+            </div>
+            <hr style="border: 0; border-top: 1px solid var(--line, #e5e7eb); margin: 14px 0;">
+            <div>
+              <h4 style="margin: 0 0 6px;">3. User Activity Log &amp; AI Audit Trail</h4>
+              <div class="quick-form" style="margin-bottom: 10px;">
+                <label>
+                  <span>Lọc theo User</span>
+                  <input id="adminAiAuditUserInput" type="text" placeholder="Tên tài khoản (để trống = tất cả)">
+                </label>
+                <label>
+                  <span>Loại sự kiện Audit</span>
+                  <select id="adminAiAuditEventSelect">
+                    <option value="">Tất cả sự kiện</option>
+                    <option value="ai_plan_created">Phân tích AI (plan)</option>
+                    <option value="ai_plan_executed">Thực thi thành công</option>
+                    <option value="ai_plan_cancelled">Hủy kế hoạch</option>
+                    <option value="ai_plan_blocked_rbac">Bị chặn do thiếu quyền (RBAC)</option>
+                    <option value="ai_plan_failed">Lỗi phân tích / thực thi</option>
+                    <option value="user_credential_submitted">User gửi duyệt Gemini cá nhân</option>
+                    <option value="user_credential_approved">Admin duyệt Gemini cá nhân</option>
+                    <option value="user_credential_rejected">Admin từ chối Gemini cá nhân</option>
+                    <option value="user_credential_revoked">Admin thu hồi Gemini cá nhân</option>
+                    <option value="ai_config_updated">Đổi cấu hình AI</option>
+                    <option value="ai_user_permission_updated">Đổi quyền AI user</option>
+                  </select>
+                </label>
+                <label>
+                  <span>Từ ngày</span>
+                  <input id="adminAiAuditFromDate" type="date">
+                </label>
+                <label>
+                  <span>Đến ngày</span>
+                  <input id="adminAiAuditToDate" type="date">
+                </label>
+                <button type="button" id="adminAiAuditFilterButton" class="secondary-button compact-button">Lọc nhật ký</button>
+              </div>
+              <p class="panel-note" id="adminAiAuditStatus" role="status"></p>
+              <h5 style="margin: 8px 0 4px;">Sự kiện Kiểm toán (AI Audit Events)</h5>
+              <div id="adminAiAuditEventsList" class="report-list"></div>
+              <h5 style="margin: 12px 0 4px;">Nhật ký Yêu cầu User (User Activity Logs)</h5>
+              <div id="adminAiActivityLogsList" class="report-list"></div>
+            </div>
           </section>
 
           <section class="sales-card">
@@ -1562,11 +1624,44 @@
           </label>
         </div>
         <div id="aiAssistantImagesPreview" style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;"></div>
-        <div class="action-row" style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
+        <div class="action-row" style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+          <select id="aiAssistantKeyModeSelect" class="ghost-button compact-button" aria-label="Nguồn API Key AI">
+            <option value="auto">Nguồn AI: Tự động (Ưu tiên Key cá nhân đã duyệt)</option>
+            <option value="user_own">Nguồn AI: Tài khoản Gemini cá nhân của tôi</option>
+            <option value="system">Nguồn AI: API Key của hệ thống</option>
+          </select>
           <button type="button" class="primary-button" id="aiAssistantPlanBtn">Phân tích với AI</button>
           <button type="button" class="ghost-button" id="aiAssistantClearBtn">Xóa nháp</button>
         </div>
       </section>
+
+      <details class="panel" id="aiMyCredentialCard" hidden>
+        <summary style="cursor: pointer; font-weight: 600;">Kết nối tài khoản Gemini cá nhân của tôi (Plugin · Cần Admin phê duyệt)</summary>
+        <div style="margin-top: 10px;">
+          <p class="empty-note" style="margin-top: 0;">
+            Bạn có thể đăng ký dùng tài khoản / API Key Google Gemini cá nhân (từ Google AI Studio) thay cho Key hệ thống. Key được mã hóa trên server và <strong>chỉ hoạt động sau khi Master Admin phê duyệt</strong>.
+          </p>
+          <div id="aiMyCredentialStatusBox" class="inline-alert" style="margin-bottom: 10px;">Chưa đăng ký tài khoản Gemini cá nhân.</div>
+          <form id="aiMyCredentialForm" class="quick-form">
+            <label>
+              <span>Email / Tên tài khoản Google Gemini</span>
+              <input id="aiMyCredAccountLabel" name="account_label" type="text" maxlength="120" placeholder="VD: nguyenvana@gmail.com" required>
+            </label>
+            <label>
+              <span>Model Gemini</span>
+              <input id="aiMyCredModel" name="model" type="text" value="gemini-2.5-flash" required>
+            </label>
+            <label>
+              <span>Gemini API Key cá nhân (mã hóa bảo mật)</span>
+              <input id="aiMyCredApiKey" name="api_key" type="password" autocomplete="new-password" placeholder="Dán API Key từ aistudio.google.com" required>
+            </label>
+            <div class="action-row" style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="submit" id="aiMyCredSubmitBtn" class="primary-button compact-button">Gửi Admin phê duyệt</button>
+              <button type="button" id="aiMyCredDeleteBtn" class="danger-button compact-button" hidden>Gỡ kết nối</button>
+            </div>
+          </form>
+        </div>
+      </details>
 
       <section class="panel" id="aiAssistantResultPanel" hidden>
         <div class="panel-heading">

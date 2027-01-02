@@ -670,8 +670,52 @@ class InventoryStore:
 
                 CREATE INDEX IF NOT EXISTS idx_ai_assistant_logs_created
                 ON ai_assistant_logs(created_at DESC, id DESC);
+
+                -- #Issue202: Tài khoản / API Key Gemini cá nhân của user (cần Admin phê duyệt)
+                CREATE TABLE IF NOT EXISTS ai_user_credentials (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    username TEXT NOT NULL UNIQUE,
+                    provider TEXT NOT NULL DEFAULT 'gemini',
+                    account_label TEXT NOT NULL DEFAULT '',
+                    model TEXT NOT NULL DEFAULT 'gemini-2.5-flash',
+                    encrypted_api_key TEXT NOT NULL DEFAULT '',
+                    key_hint TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'pending_approval',
+                    reviewed_by TEXT NOT NULL DEFAULT '',
+                    review_note TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    reviewed_at TEXT
+                );
+
+                -- #Issue202: Nhật ký kiểm soát & audit hoạt động Trợ lý AI
+                CREATE TABLE IF NOT EXISTS ai_audit_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    event_type TEXT NOT NULL,
+                    actor_username TEXT NOT NULL DEFAULT '',
+                    actor_role TEXT NOT NULL DEFAULT '',
+                    target_username TEXT NOT NULL DEFAULT '',
+                    plan_id TEXT NOT NULL DEFAULT '',
+                    key_source TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'ok',
+                    summary TEXT NOT NULL DEFAULT '',
+                    details_json TEXT NOT NULL DEFAULT '{}',
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_ai_audit_events_created
+                ON ai_audit_events(created_at DESC, id DESC);
                 """
             )
+            ai_log_columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(ai_assistant_logs)").fetchall()
+            }
+            if "key_source" not in ai_log_columns:
+                connection.execute("ALTER TABLE ai_assistant_logs ADD COLUMN key_source TEXT NOT NULL DEFAULT 'system'")
+            if "provider" not in ai_log_columns:
+                connection.execute("ALTER TABLE ai_assistant_logs ADD COLUMN provider TEXT NOT NULL DEFAULT 'gemini'")
+            if "model" not in ai_log_columns:
+                connection.execute("ALTER TABLE ai_assistant_logs ADD COLUMN model TEXT NOT NULL DEFAULT ''")
             columns = {
                 row["name"] for row in connection.execute("PRAGMA table_info(products)").fetchall()
             }
@@ -14013,7 +14057,7 @@ class InventoryStore:
             })
         return history
 
-    # #Issue201: Lưu & tra cứu nhật ký Trợ lý AI vận hành
+    # #Issue201 & #Issue202: Lưu & tra cứu nhật ký Trợ lý AI vận hành
     def create_ai_assistant_log(
         self,
         *,
@@ -14025,6 +14069,9 @@ class InventoryStore:
         assistant_reply: str,
         actions: list[dict],
         status: str = "planned",
+        key_source: str = "system",
+        provider: str = "gemini",
+        model: str = "",
     ) -> dict:
         created_at = utc_now_iso()
         with self._connect() as connection:
@@ -14032,9 +14079,10 @@ class InventoryStore:
                 """
                 INSERT INTO ai_assistant_logs(
                     plan_id, username, role, prompt_text, image_count,
-                    assistant_reply, actions_json, result_json, status, created_at
+                    assistant_reply, actions_json, result_json, status,
+                    key_source, provider, model, created_at
                 )
-                VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     str(plan_id),
@@ -14046,6 +14094,9 @@ class InventoryStore:
                     json.dumps(actions or [], ensure_ascii=False),
                     "{}",
                     str(status or "planned"),
+                    str(key_source or "system"),
+                    str(provider or "gemini"),
+                    str(model or ""),
                     created_at,
                 ),
             )
@@ -14059,7 +14110,8 @@ class InventoryStore:
             row = connection.execute(
                 """
                 SELECT id, plan_id, username, role, prompt_text, image_count,
-                       assistant_reply, actions_json, result_json, status, created_at, executed_at
+                       assistant_reply, actions_json, result_json, status,
+                       key_source, provider, model, created_at, executed_at
                 FROM ai_assistant_logs
                 WHERE plan_id = ?
                 """,
@@ -14086,6 +14138,9 @@ class InventoryStore:
             "actions": actions if isinstance(actions, list) else [],
             "result": result_data if isinstance(result_data, dict) else {},
             "status": row["status"],
+            "key_source": row["key_source"] or "system",
+            "provider": row["provider"] or "gemini",
+            "model": row["model"] or "",
             "created_at": row["created_at"],
             "executed_at": row["executed_at"],
         }
@@ -14114,32 +14169,41 @@ class InventoryStore:
             )
         return self.get_ai_assistant_log(plan_id)
 
-    def list_ai_assistant_logs(self, *, limit: int = 25, username: str | None = None) -> list[dict]:
-        safe_limit = max(1, min(100, int(limit or 25)))
+    def list_ai_assistant_logs(
+        self,
+        *,
+        limit: int = 25,
+        username: str | None = None,
+        from_date: str | None = None,
+        to_date: str | None = None,
+    ) -> list[dict]:
+        safe_limit = max(1, min(200, int(limit or 25)))
+        clauses = []
+        params: list = []
+        if username:
+            clauses.append("username = ?")
+            params.append(str(username).strip())
+        if from_date:
+            clauses.append("substr(created_at, 1, 10) >= ?")
+            params.append(str(from_date).strip()[:10])
+        if to_date:
+            clauses.append("substr(created_at, 1, 10) <= ?")
+            params.append(str(to_date).strip()[:10])
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        params.append(safe_limit)
         with self._connect() as connection:
-            if username is not None:
-                rows = connection.execute(
-                    """
-                    SELECT id, plan_id, username, role, prompt_text, image_count,
-                           assistant_reply, actions_json, result_json, status, created_at, executed_at
-                    FROM ai_assistant_logs
-                    WHERE username = ?
-                    ORDER BY id DESC
-                    LIMIT ?
-                    """,
-                    (str(username).strip(), safe_limit),
-                ).fetchall()
-            else:
-                rows = connection.execute(
-                    """
-                    SELECT id, plan_id, username, role, prompt_text, image_count,
-                           assistant_reply, actions_json, result_json, status, created_at, executed_at
-                    FROM ai_assistant_logs
-                    ORDER BY id DESC
-                    LIMIT ?
-                    """,
-                    (safe_limit,),
-                ).fetchall()
+            rows = connection.execute(
+                f"""
+                SELECT id, plan_id, username, role, prompt_text, image_count,
+                       assistant_reply, actions_json, result_json, status,
+                       key_source, provider, model, created_at, executed_at
+                FROM ai_assistant_logs
+                {where_sql}
+                ORDER BY id DESC
+                LIMIT ?
+                """,
+                tuple(params),
+            ).fetchall()
         logs: list[dict] = []
         for row in rows:
             try:
@@ -14160,11 +14224,335 @@ class InventoryStore:
                 "assistant_reply": row["assistant_reply"],
                 "actions_count": len(actions) if isinstance(actions, list) else 0,
                 "status": row["status"],
+                "key_source": row["key_source"] or "system",
+                "provider": row["provider"] or "gemini",
+                "model": row["model"] or "",
                 "summary": result_data.get("message") or "",
                 "created_at": row["created_at"],
                 "executed_at": row["executed_at"],
             })
         return logs
+
+    # #Issue202: Quản lý tài khoản / API Key Gemini cá nhân của user (cần Master Admin phê duyệt)
+    def upsert_ai_user_credential(
+        self,
+        *,
+        username: str,
+        account_label: str,
+        model: str,
+        encrypted_api_key: str,
+        key_hint: str,
+        provider: str = "gemini",
+    ) -> dict:
+        clean_user = str(username or "").strip()
+        if not clean_user:
+            raise ValueError("Thiếu tên tài khoản đăng ký.")
+        clean_label = str(account_label or "").strip()[:120]
+        clean_model = str(model or "gemini-2.5-flash").strip()[:80] or "gemini-2.5-flash"
+        now = utc_now_iso()
+        with self._connect() as connection:
+            existing = connection.execute(
+                "SELECT id FROM ai_user_credentials WHERE username = ?",
+                (clean_user,),
+            ).fetchone()
+            if existing is None:
+                connection.execute(
+                    """
+                    INSERT INTO ai_user_credentials(
+                        username, provider, account_label, model, encrypted_api_key,
+                        key_hint, status, reviewed_by, review_note, created_at, updated_at, reviewed_at
+                    )
+                    VALUES(?, ?, ?, ?, ?, ?, 'pending_approval', '', '', ?, ?, NULL)
+                    """,
+                    (clean_user, provider, clean_label, clean_model, encrypted_api_key, key_hint, now, now),
+                )
+            else:
+                # Mỗi lần đổi API key/tài khoản cá nhân bắt buộc quay về pending_approval để Admin duyệt lại
+                connection.execute(
+                    """
+                    UPDATE ai_user_credentials
+                    SET provider = ?, account_label = ?, model = ?, encrypted_api_key = ?,
+                        key_hint = ?, status = 'pending_approval', reviewed_by = '',
+                        review_note = '', updated_at = ?, reviewed_at = NULL
+                    WHERE username = ?
+                    """,
+                    (provider, clean_label, clean_model, encrypted_api_key, key_hint, now, clean_user),
+                )
+        return self.get_ai_user_credential(clean_user, include_secret=False) or {}
+
+    def get_ai_user_credential(self, username: str, *, include_secret: bool = False) -> dict | None:
+        clean_user = str(username or "").strip()
+        if not clean_user:
+            return None
+        with self._connect() as connection:
+            row = connection.execute(
+                """
+                SELECT id, username, provider, account_label, model, encrypted_api_key,
+                       key_hint, status, reviewed_by, review_note, created_at, updated_at, reviewed_at
+                FROM ai_user_credentials
+                WHERE username = ?
+                """,
+                (clean_user,),
+            ).fetchone()
+        if row is None:
+            return None
+        out = {
+            "id": int(row["id"]),
+            "username": row["username"],
+            "provider": row["provider"] or "gemini",
+            "account_label": row["account_label"] or "",
+            "model": row["model"] or "gemini-2.5-flash",
+            "key_hint": row["key_hint"] or "",
+            "has_api_key": bool(row["encrypted_api_key"]),
+            "status": row["status"] or "pending_approval",
+            "reviewed_by": row["reviewed_by"] or "",
+            "review_note": row["review_note"] or "",
+            "created_at": row["created_at"],
+            "updated_at": row["updated_at"],
+            "reviewed_at": row["reviewed_at"],
+        }
+        if include_secret:
+            out["encrypted_api_key"] = row["encrypted_api_key"] or ""
+        return out
+
+    def list_ai_user_credentials(self, *, status: str | None = None) -> list[dict]:
+        with self._connect() as connection:
+            if status:
+                rows = connection.execute(
+                    """
+                    SELECT id, username, provider, account_label, model,
+                           key_hint, status, reviewed_by, review_note, created_at, updated_at, reviewed_at
+                    FROM ai_user_credentials
+                    WHERE status = ?
+                    ORDER BY updated_at DESC, id DESC
+                    """,
+                    (str(status).strip(),),
+                ).fetchall()
+            else:
+                rows = connection.execute(
+                    """
+                    SELECT id, username, provider, account_label, model,
+                           key_hint, status, reviewed_by, review_note, created_at, updated_at, reviewed_at
+                    FROM ai_user_credentials
+                    ORDER BY CASE status WHEN 'pending_approval' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END,
+                             updated_at DESC, id DESC
+                    """
+                ).fetchall()
+        return [
+            {
+                "id": int(row["id"]),
+                "username": row["username"],
+                "provider": row["provider"] or "gemini",
+                "account_label": row["account_label"] or "",
+                "model": row["model"] or "gemini-2.5-flash",
+                "key_hint": row["key_hint"] or "",
+                "status": row["status"] or "pending_approval",
+                "reviewed_by": row["reviewed_by"] or "",
+                "review_note": row["review_note"] or "",
+                "created_at": row["created_at"],
+                "updated_at": row["updated_at"],
+                "reviewed_at": row["reviewed_at"],
+            }
+            for row in rows
+        ]
+
+    def review_ai_user_credential(
+        self,
+        *,
+        username: str,
+        decision: str,
+        reviewed_by: str,
+        review_note: str = "",
+    ) -> dict:
+        clean_user = str(username or "").strip()
+        clean_decision = str(decision or "").strip().lower()
+        if clean_decision not in {"approved", "rejected", "revoked"}:
+            raise ValueError("Trạng thái phê duyệt không hợp lệ (chỉ chấp nhận approved, rejected, revoked).")
+        now = utc_now_iso()
+        with self._connect() as connection:
+            existing = connection.execute(
+                "SELECT id FROM ai_user_credentials WHERE username = ?",
+                (clean_user,),
+            ).fetchone()
+            if existing is None:
+                raise ValueError(f"Không tìm thấy đăng ký tài khoản Gemini cá nhân của user '{clean_user}'.")
+            connection.execute(
+                """
+                UPDATE ai_user_credentials
+                SET status = ?, reviewed_by = ?, review_note = ?, updated_at = ?, reviewed_at = ?
+                WHERE username = ?
+                """,
+                (
+                    clean_decision,
+                    str(reviewed_by or "").strip(),
+                    str(review_note or "").strip()[:240],
+                    now,
+                    now,
+                    clean_user,
+                ),
+            )
+        return self.get_ai_user_credential(clean_user, include_secret=False) or {}
+
+    def delete_ai_user_credential(self, username: str) -> bool:
+        clean_user = str(username or "").strip()
+        if not clean_user:
+            return False
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "DELETE FROM ai_user_credentials WHERE username = ?",
+                (clean_user,),
+            )
+            return cursor.rowcount > 0
+
+    def record_ai_audit_event(
+        self,
+        *,
+        event_type: str,
+        actor_username: str = "",
+        actor_role: str = "",
+        target_username: str = "",
+        plan_id: str = "",
+        key_source: str = "",
+        status: str = "ok",
+        summary: str = "",
+        details: dict | None = None,
+    ) -> None:
+        now = utc_now_iso()
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO ai_audit_events(
+                    event_type, actor_username, actor_role, target_username,
+                    plan_id, key_source, status, summary, details_json, created_at
+                )
+                VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    str(event_type or "").strip()[:80],
+                    str(actor_username or "").strip()[:80],
+                    str(actor_role or "").strip()[:30],
+                    str(target_username or "").strip()[:80],
+                    str(plan_id or "").strip()[:80],
+                    str(key_source or "").strip()[:30],
+                    str(status or "ok").strip()[:30],
+                    str(summary or "").strip()[:400],
+                    json.dumps(details or {}, ensure_ascii=False),
+                    now,
+                ),
+            )
+
+    def list_ai_audit_events(
+        self,
+        *,
+        limit: int = 50,
+        username: str | None = None,
+        event_type: str | None = None,
+        from_date: str | None = None,
+        to_date: str | None = None,
+    ) -> list[dict]:
+        safe_limit = max(1, min(200, int(limit or 50)))
+        clauses = []
+        params: list = []
+        if username:
+            clauses.append("(actor_username = ? OR target_username = ?)")
+            clean_u = str(username).strip()
+            params.extend([clean_u, clean_u])
+        if event_type:
+            clauses.append("event_type = ?")
+            params.append(str(event_type).strip())
+        if from_date:
+            clauses.append("substr(created_at, 1, 10) >= ?")
+            params.append(str(from_date).strip()[:10])
+        if to_date:
+            clauses.append("substr(created_at, 1, 10) <= ?")
+            params.append(str(to_date).strip()[:10])
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        params.append(safe_limit)
+        with self._connect() as connection:
+            rows = connection.execute(
+                f"""
+                SELECT id, event_type, actor_username, actor_role, target_username,
+                       plan_id, key_source, status, summary, details_json, created_at
+                FROM ai_audit_events
+                {where_sql}
+                ORDER BY id DESC
+                LIMIT ?
+                """,
+                tuple(params),
+            ).fetchall()
+        events = []
+        for row in rows:
+            try:
+                details = json.loads(row["details_json"] or "{}")
+            except json.JSONDecodeError:
+                details = {}
+            events.append({
+                "id": int(row["id"]),
+                "event_type": row["event_type"],
+                "actor_username": row["actor_username"],
+                "actor_role": row["actor_role"],
+                "target_username": row["target_username"],
+                "plan_id": row["plan_id"],
+                "key_source": row["key_source"],
+                "status": row["status"],
+                "summary": row["summary"],
+                "details": details if isinstance(details, dict) else {},
+                "created_at": row["created_at"],
+            })
+        return events
+
+    def get_ai_user_usage_summary(
+        self,
+        *,
+        from_date: str | None = None,
+        to_date: str | None = None,
+    ) -> list[dict]:
+        clauses = []
+        params: list = []
+        if from_date:
+            clauses.append("substr(created_at, 1, 10) >= ?")
+            params.append(str(from_date).strip()[:10])
+        if to_date:
+            clauses.append("substr(created_at, 1, 10) <= ?")
+            params.append(str(to_date).strip()[:10])
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        with self._connect() as connection:
+            rows = connection.execute(
+                f"""
+                SELECT username,
+                       MAX(role) AS role,
+                       COUNT(*) AS total_plans,
+                       SUM(CASE WHEN status = 'executed' THEN 1 ELSE 0 END) AS executed_count,
+                       SUM(CASE WHEN status = 'answered' THEN 1 ELSE 0 END) AS answered_count,
+                       SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled_count,
+                       SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed_count,
+                       SUM(COALESCE(image_count, 0)) AS total_images,
+                       SUM(CASE WHEN key_source = 'user_own' THEN 1 ELSE 0 END) AS user_own_key_uses,
+                       SUM(CASE WHEN key_source != 'user_own' THEN 1 ELSE 0 END) AS system_key_uses,
+                       MAX(created_at) AS last_activity_at
+                FROM ai_assistant_logs
+                {where_sql}
+                GROUP BY username
+                ORDER BY last_activity_at DESC, username ASC
+                """,
+                tuple(params),
+            ).fetchall()
+        return [
+            {
+                "username": row["username"] or "",
+                "role": row["role"] or "user",
+                "total_plans": int(row["total_plans"] or 0),
+                "executed_count": int(row["executed_count"] or 0),
+                "answered_count": int(row["answered_count"] or 0),
+                "cancelled_count": int(row["cancelled_count"] or 0),
+                "failed_count": int(row["failed_count"] or 0),
+                "total_images": int(row["total_images"] or 0),
+                "user_own_key_uses": int(row["user_own_key_uses"] or 0),
+                "system_key_uses": int(row["system_key_uses"] or 0),
+                "last_activity_at": row["last_activity_at"] or "",
+            }
+            for row in rows
+        ]
 
     def create_database_backup(self) -> Path:
         BACKUP_DIR.mkdir(parents=True, exist_ok=True)

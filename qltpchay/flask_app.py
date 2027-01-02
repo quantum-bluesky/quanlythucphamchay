@@ -24,9 +24,12 @@ from .ai_assistant import (
     build_store_context_for_ai,
     check_ai_rate_limit,
     create_ai_plan_id,
+    encrypt_ai_secret,
     execute_ai_action_plan,
+    mask_api_key,
     public_ai_config,
     request_ai_action_plan,
+    resolve_ai_runtime_for_user,
     test_ai_connection,
     user_can_use_ai_assistant,
     validate_ai_base_url,
@@ -561,20 +564,32 @@ def create_app(
             for permission in ((session or {}).get("permissions") or [])
             if str(permission or "").strip()
         ]
+        ai_cfg = config.get("ai") or {}
         ai_enabled_for_session = bool(session) and user_can_use_ai_assistant(
-            ai_config=config.get("ai"),
+            ai_config=ai_cfg,
             role=role,
             permissions=session_permissions,
         )
+        ai_allow_own = bool(ai_cfg.get("allow_user_own_gemini_key", False))
+        session_username = str((session or {}).get("username") or "").strip()
+        user_cred_status = "none"
+        if session and session_username and ai_allow_own:
+            store_inst = current_app.extensions.get("qltpchay.store")
+            if store_inst is not None:
+                cred = store_inst.get_ai_user_credential(session_username, include_secret=False)
+                if cred:
+                    user_cred_status = str(cred.get("status") or "none")
 
         return {
             "authenticated": bool(session),
-            "username": str((session or {}).get("username") or ""),
+            "username": session_username,
             "role": role,
             "admin_path": admin_path,
             "permissions": session_permissions,
             "is_admin": role == "admin",
             "ai_assistant_enabled": ai_enabled_for_session,
+            "ai_allow_user_own_key": ai_allow_own,
+            "ai_user_credential_status": user_cred_status,
             "enable_login": bool(config.get("EnableLogin")),
             "enable_admin_locked_edit": bool(config.get("EnableAdminLockedEdit", False)),
             "session_started_at": str((session or {}).get("started_at") or ""),
@@ -1461,6 +1476,9 @@ def create_app(
             "api_key": effective_stored_key,
             "timeout_seconds": payload.get("timeout_seconds", ai_config.get("timeout_seconds", 35)),
             "max_actions_per_request": payload.get("max_actions_per_request", ai_config.get("max_actions_per_request", 10)),
+            "allow_user_own_gemini_key": bool(
+                payload.get("allow_user_own_gemini_key", ai_config.get("allow_user_own_gemini_key", False))
+            ),
         }
         normalized = _normalize_ai_config(raw_ai_config, raw_ai_config)
         config_path = Path(config.get("config_path") or CONFIG_PATH)
@@ -1472,7 +1490,14 @@ def create_app(
         ai_config.clear()
         ai_config.update(normalized)
         actor = current_actor_name() or "unknown"
-        log_info(f"Master Admin {actor} updated AI configuration (provider={normalized['provider']}, model={normalized['model']}, enabled={normalized['enabled']}).")
+        log_info(f"Master Admin {actor} updated AI configuration (provider={normalized['provider']}, model={normalized['model']}, enabled={normalized['enabled']}, allow_user_own={normalized['allow_user_own_gemini_key']}).")
+        store = current_app.extensions["qltpchay.store"]
+        store.record_ai_audit_event(
+            event_type="ai_config_updated",
+            actor_username=actor,
+            actor_role="admin",
+            summary=f"Cập nhật cấu hình AI: enabled={normalized['enabled']}, provider={normalized['provider']}, model={normalized['model']}, allow_own_key={normalized['allow_user_own_gemini_key']}",
+        )
         return jsonify({
             "message": "Đã lưu cấu hình Trợ lý AI.",
             "ai": public_ai_config(ai_config),
@@ -1488,6 +1513,14 @@ def create_app(
             return auth_error
         config = current_app.config["SYSTEM_CONFIG"]
         result = test_ai_connection(config.get("ai"))
+        store = current_app.extensions["qltpchay.store"]
+        store.record_ai_audit_event(
+            event_type="ai_config_tested",
+            actor_username=current_actor_name() or "admin",
+            actor_role="admin",
+            status="ok" if result.get("ok") else "failed",
+            summary=str(result.get("message") or ""),
+        )
         return jsonify({
             **result,
             "environment": APP_ENV,
@@ -1539,10 +1572,97 @@ def create_app(
         current_app.extensions["qltpchay.admin_sessions"].sync_user_permissions(updated_users)
         actor = current_actor_name() or "unknown"
         log_info(f"Master Admin {actor} updated AI assistant user permissions.")
+        store = current_app.extensions["qltpchay.store"]
+        store.record_ai_audit_event(
+            event_type="ai_user_permission_updated",
+            actor_username=actor,
+            actor_role="admin",
+            summary=f"Cập nhật quyền AI cho {len(desired_by_username)} tài khoản.",
+            details={"changes": desired_by_username},
+        )
         return jsonify({
             "message": "Đã cập nhật quyền sử dụng Trợ lý AI theo từng tài khoản.",
             "users": _public_ai_users(config),
             "environment": APP_ENV,
+        })
+
+    # #Issue202: Master Admin phê duyệt tài khoản Gemini cá nhân & giám sát User Activity / AI Audit
+    @app.get("/api/admin/ai-credentials")
+    @app.get(f"{admin_path}/api/admin/ai-credentials")
+    def list_admin_ai_credentials():
+        auth_error = require_admin_session()
+        if auth_error is not None:
+            return auth_error
+        status_filter = str(request.args.get("status") or "").strip() or None
+        store = current_app.extensions["qltpchay.store"]
+        return jsonify({"credentials": store.list_ai_user_credentials(status=status_filter)})
+
+    @app.post("/api/admin/ai-credentials/<username>/review")
+    @app.post(f"{admin_path}/api/admin/ai-credentials/<username>/review")
+    def review_admin_ai_credential(username: str):
+        auth_error = require_admin_session()
+        if auth_error is not None:
+            return auth_error
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Dữ liệu phê duyệt không hợp lệ."}), 400
+        decision = str(payload.get("decision") or "").strip().lower()
+        note = str(payload.get("note") or "").strip()
+        actor = current_actor_name() or "admin"
+        store = current_app.extensions["qltpchay.store"]
+        try:
+            updated = store.review_ai_user_credential(
+                username=username,
+                decision=decision,
+                reviewed_by=actor,
+                review_note=note,
+            )
+        except ValueError as err:
+            return jsonify({"error": str(err)}), 400
+        store.record_ai_audit_event(
+            event_type=f"user_credential_{decision}",
+            actor_username=actor,
+            actor_role="admin",
+            target_username=username,
+            summary=f"Admin {decision} tài khoản Gemini cá nhân của {username}" + (f" ({note})" if note else ""),
+        )
+        decision_vi = {"approved": "phê duyệt", "rejected": "từ chối", "revoked": "thu hồi"}.get(decision, decision)
+        return jsonify({
+            "message": f"Đã {decision_vi} tài khoản Gemini cá nhân của '{username}'.",
+            "credential": updated,
+        })
+
+    @app.get("/api/admin/ai-audit")
+    @app.get(f"{admin_path}/api/admin/ai-audit")
+    def get_admin_ai_audit():
+        auth_error = require_admin_session()
+        if auth_error is not None:
+            return auth_error
+        username_filter = str(request.args.get("username") or "").strip() or None
+        event_type_filter = str(request.args.get("event_type") or "").strip() or None
+        from_date = str(request.args.get("from_date") or "").strip() or None
+        to_date = str(request.args.get("to_date") or "").strip() or None
+        try:
+            limit = int(request.args.get("limit", "50"))
+        except ValueError:
+            limit = 50
+        store = current_app.extensions["qltpchay.store"]
+        return jsonify({
+            "usage_summary": store.get_ai_user_usage_summary(from_date=from_date, to_date=to_date),
+            "credentials": store.list_ai_user_credentials(),
+            "audit_events": store.list_ai_audit_events(
+                limit=limit,
+                username=username_filter,
+                event_type=event_type_filter,
+                from_date=from_date,
+                to_date=to_date,
+            ),
+            "activity_logs": store.list_ai_assistant_logs(
+                limit=limit,
+                username=username_filter,
+                from_date=from_date,
+                to_date=to_date,
+            ),
         })
 
     @app.put("/api/admin/public-web-config")
@@ -1905,6 +2025,91 @@ def create_app(
             return None, (jsonify({"error": "Trợ lý AI đang tắt hoặc tài khoản của bạn chưa được cấp quyền sử dụng Trợ lý AI."}), 403)
         return session, None
 
+    # #Issue202: User tự đăng ký / cập nhật tài khoản Gemini cá nhân (chờ Master Admin duyệt)
+    @app.get("/api/ai/my-credential")
+    @app.get(f"{admin_path}/api/ai/my-credential")
+    def get_my_ai_credential():
+        session, auth_error = require_ai_assistant_session()
+        if auth_error is not None:
+            return auth_error
+        config = current_app.config["SYSTEM_CONFIG"]
+        allow_own = bool((config.get("ai") or {}).get("allow_user_own_gemini_key", False))
+        username = str(session.get("username") or "").strip()
+        store = current_app.extensions["qltpchay.store"]
+        cred = store.get_ai_user_credential(username, include_secret=False)
+        return jsonify({
+            "allow_user_own_gemini_key": allow_own,
+            "credential": cred,
+        })
+
+    @app.put("/api/ai/my-credential")
+    @app.put(f"{admin_path}/api/ai/my-credential")
+    def upsert_my_ai_credential():
+        session, auth_error = require_ai_assistant_session()
+        if auth_error is not None:
+            return auth_error
+        config = current_app.config["SYSTEM_CONFIG"]
+        allow_own = bool((config.get("ai") or {}).get("allow_user_own_gemini_key", False))
+        if not allow_own:
+            return jsonify({"error": "Master Admin chưa bật tính năng cho phép dùng tài khoản Gemini cá nhân."}), 403
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Dữ liệu đăng ký tài khoản Gemini không hợp lệ."}), 400
+        account_label = str(payload.get("account_label") or "").strip()
+        model = str(payload.get("model") or "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+        raw_api_key = str(payload.get("api_key") or "").strip()
+        if not account_label:
+            return jsonify({"error": "Vui lòng nhập email hoặc tên tài khoản Google Gemini của bạn."}), 400
+        if not raw_api_key or len(raw_api_key) < 12:
+            return jsonify({"error": "API Key Gemini cá nhân không hợp lệ (quá ngắn hoặc để trống)."}), 400
+
+        username = str(session.get("username") or "").strip()
+        role = str(session.get("role") or "user")
+        store = current_app.extensions["qltpchay.store"]
+        encrypted = encrypt_ai_secret(raw_api_key)
+        hint = mask_api_key(raw_api_key)
+        saved = store.upsert_ai_user_credential(
+            username=username,
+            account_label=account_label,
+            model=model,
+            encrypted_api_key=encrypted,
+            key_hint=hint,
+            provider="gemini",
+        )
+        store.record_ai_audit_event(
+            event_type="user_credential_submitted",
+            actor_username=username,
+            actor_role=role,
+            target_username=username,
+            key_source="user_own",
+            summary=f"User {username} đăng ký tài khoản Gemini cá nhân ({account_label}, {hint}) chờ Admin duyệt.",
+        )
+        return jsonify({
+            "message": "Đã gửi đăng ký tài khoản Gemini cá nhân. Vui lòng chờ Master Admin phê duyệt trước khi sử dụng.",
+            "credential": saved,
+        })
+
+    @app.delete("/api/ai/my-credential")
+    @app.delete(f"{admin_path}/api/ai/my-credential")
+    def delete_my_ai_credential():
+        session, auth_error = require_ai_assistant_session()
+        if auth_error is not None:
+            return auth_error
+        username = str(session.get("username") or "").strip()
+        role = str(session.get("role") or "user")
+        store = current_app.extensions["qltpchay.store"]
+        deleted = store.delete_ai_user_credential(username)
+        if deleted:
+            store.record_ai_audit_event(
+                event_type="user_credential_deleted",
+                actor_username=username,
+                actor_role=role,
+                target_username=username,
+                key_source="user_own",
+                summary=f"User {username} đã gỡ bỏ tài khoản Gemini cá nhân.",
+            )
+        return jsonify({"message": "Đã gỡ tài khoản Gemini cá nhân.", "deleted": deleted})
+
     @app.post("/api/ai/plan")
     @app.post(f"{admin_path}/api/ai/plan")
     def create_ai_assistant_plan():
@@ -1916,6 +2121,7 @@ def create_app(
             return jsonify({"error": "Dữ liệu yêu cầu không hợp lệ."}), 400
         prompt_text = str(payload.get("prompt") or "").strip()
         raw_images = payload.get("images") or []
+        key_mode = str(payload.get("key_mode") or "auto").strip().lower()
         if not prompt_text and not raw_images:
             return jsonify({"error": "Vui lòng nhập yêu cầu hoặc đính kèm ít nhất 1 ảnh."}), 400
         if len(prompt_text) > 4000:
@@ -1931,10 +2137,16 @@ def create_app(
         try:
             check_ai_rate_limit(username)
             validated_images = validate_ai_images(raw_images)
+            effective_ai_cfg, key_source = resolve_ai_runtime_for_user(
+                ai_config=ai_cfg,
+                store=store,
+                username=username,
+                key_mode=key_mode,
+            )
             context = build_store_context_for_ai(store)
             can_adjust = role == "admin" or "inventory_adjust_manage" in set(perms)
             raw_plan = request_ai_action_plan(
-                ai_config=ai_cfg,
+                ai_config=effective_ai_cfg,
                 prompt_text=prompt_text,
                 images=validated_images,
                 context=context,
@@ -1945,7 +2157,7 @@ def create_app(
                 raw_plan=raw_plan,
                 role=role,
                 permissions=perms,
-                max_actions=int(ai_cfg.get("max_actions_per_request") or 10),
+                max_actions=int(effective_ai_cfg.get("max_actions_per_request") or 10),
             )
             plan_id = create_ai_plan_id()
             status_val = "planned" if enriched["actions"] else "answered"
@@ -1958,16 +2170,44 @@ def create_app(
                 assistant_reply=enriched["reply"],
                 actions=enriched["actions"],
                 status=status_val,
+                key_source=key_source,
+                provider=str(effective_ai_cfg.get("provider") or "gemini"),
+                model=str(effective_ai_cfg.get("model") or ""),
+            )
+            has_blocked = any(not a.get("allowed") for a in enriched["actions"])
+            store.record_ai_audit_event(
+                event_type="ai_plan_blocked_rbac" if has_blocked else "ai_plan_created",
+                actor_username=username,
+                actor_role=role,
+                plan_id=plan_id,
+                key_source=key_source,
+                status="warning" if has_blocked else "ok",
+                summary=f"Phân tích AI ({len(enriched['actions'])} hành động, {len(validated_images)} ảnh, nguồn: {key_source})",
             )
         except ValueError as error:
+            store.record_ai_audit_event(
+                event_type="ai_plan_failed",
+                actor_username=username,
+                actor_role=role,
+                status="failed",
+                summary=str(error)[:300],
+            )
             return jsonify({"error": str(error)}), 400
         except Exception:
             log_error("[Issue201] Unexpected error in /api/ai/plan", exc_info=True)
+            store.record_ai_audit_event(
+                event_type="ai_plan_failed",
+                actor_username=username,
+                actor_role=role,
+                status="failed",
+                summary="Lỗi kỹ thuật khi gọi Trợ lý AI.",
+            )
             return jsonify({"error": "Không thể phân tích yêu cầu lúc này. Vui lòng thử lại."}), 500
 
         return jsonify({
             "plan_id": plan_id,
             "status": status_val,
+            "key_source": key_source,
             "reply": enriched["reply"],
             "actions": enriched["actions"],
             "warnings": enriched["warnings"],
@@ -1989,16 +2229,36 @@ def create_app(
             return jsonify({"error": "Thiếu mã kế hoạch (plan_id)."}), 400
         store = current_app.extensions["qltpchay.store"]
         plan_record = store.get_ai_assistant_log(plan_id)
+        username = str(session.get("username") or "").strip()
+        role = str(session.get("role") or "user")
         try:
             outcome = execute_ai_action_plan(
                 store=store,
                 plan_record=plan_record,
-                actor_username=str(session.get("username") or "").strip(),
-                role=str(session.get("role") or "user"),
+                actor_username=username,
+                role=role,
                 permissions=list(session.get("permissions") or []),
             )
         except ValueError as error:
+            store.record_ai_audit_event(
+                event_type="ai_plan_failed",
+                actor_username=username,
+                actor_role=role,
+                plan_id=plan_id,
+                key_source=str((plan_record or {}).get("key_source") or ""),
+                status="failed",
+                summary=str(error)[:300],
+            )
             return jsonify({"error": str(error)}), 400
+        store.record_ai_audit_event(
+            event_type="ai_plan_executed",
+            actor_username=username,
+            actor_role=role,
+            plan_id=plan_id,
+            key_source=str((plan_record or {}).get("key_source") or "system"),
+            status="ok",
+            summary=outcome.get("message") or "Đã thực thi kế hoạch AI.",
+        )
         return jsonify({
             **outcome,
             "summary": store.get_summary(),
@@ -2018,13 +2278,24 @@ def create_app(
         plan_record = store.get_ai_assistant_log(plan_id)
         if not plan_record:
             return jsonify({"error": "Không tìm thấy kế hoạch cần hủy."}), 404
-        if session.get("role") != "admin" and plan_record.get("username") != session.get("username"):
+        username = str(session.get("username") or "").strip()
+        role = str(session.get("role") or "user")
+        if role != "admin" and plan_record.get("username") != username:
             return jsonify({"error": "Bạn không có quyền hủy kế hoạch của tài khoản khác."}), 403
         if plan_record.get("status") == "planned":
             store.update_ai_assistant_log_status(
                 plan_id=plan_id,
                 status="cancelled",
                 result={"message": "Người dùng đã hủy kế hoạch."},
+            )
+            store.record_ai_audit_event(
+                event_type="ai_plan_cancelled",
+                actor_username=username,
+                actor_role=role,
+                plan_id=plan_id,
+                key_source=str(plan_record.get("key_source") or "system"),
+                status="cancelled",
+                summary="Người dùng đã hủy kế hoạch Trợ lý AI.",
             )
         return jsonify({"plan_id": plan_id, "status": "cancelled", "message": "Đã hủy kế hoạch Trợ lý AI."})
 

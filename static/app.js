@@ -5360,6 +5360,8 @@ function updateAdminSessionState(payload = {}) {
     permissions: Array.isArray(payload.permissions) ? payload.permissions.map((entry) => String(entry || "").trim()).filter(Boolean) : [],
     isAdmin: Boolean(payload.is_admin ?? payload.isAdmin),
     aiAssistantEnabled: Boolean(payload.ai_assistant_enabled ?? payload.aiAssistantEnabled),
+    aiAllowUserOwnKey: Boolean(payload.ai_allow_user_own_key ?? payload.aiAllowUserOwnKey),
+    aiUserCredentialStatus: String(payload.ai_user_credential_status ?? payload.aiUserCredentialStatus ?? "none"),
     enableLogin: Boolean(payload.enable_login ?? payload.enableLogin),
     enableAdminLockedEdit: Boolean(payload.enable_admin_locked_edit ?? payload.enableAdminLockedEdit),
     loginAccountType: previous.loginAccountType || "admin",
@@ -8872,6 +8874,14 @@ document.getElementById('publicHomeBtn')?.addEventListener('click', (e) => {
   const historyList = document.getElementById("aiAssistantHistoryList");
   const historyRefreshBtn = document.getElementById("aiAssistantHistoryRefreshBtn");
   const legacyBatchWrap = document.getElementById("operationsLegacyBatchWrap");
+  const keyModeSelect = document.getElementById("aiAssistantKeyModeSelect");
+  const myCredCard = document.getElementById("aiMyCredentialCard");
+  const myCredStatusBox = document.getElementById("aiMyCredentialStatusBox");
+  const myCredForm = document.getElementById("aiMyCredentialForm");
+  const myCredAccountInput = document.getElementById("aiMyCredAccountLabel");
+  const myCredModelInput = document.getElementById("aiMyCredModel");
+  const myCredApiKeyInput = document.getElementById("aiMyCredApiKey");
+  const myCredDeleteBtn = document.getElementById("aiMyCredDeleteBtn");
 
   if (!promptInput || !planBtn || !resultPanel || !actionsList) {
     return;
@@ -8879,6 +8889,42 @@ document.getElementById('publicHomeBtn')?.addEventListener('click', (e) => {
 
   let attachedImages = [];
   let currentPlanId = null;
+
+  function renderMyCredentialStatus(allowOwn, cred) {
+    if (myCredCard) {
+      myCredCard.hidden = !Boolean(allowOwn);
+    }
+    if (keyModeSelect) {
+      keyModeSelect.hidden = !Boolean(allowOwn);
+    }
+    if (!myCredStatusBox) return;
+    if (!cred) {
+      myCredStatusBox.textContent = "Chưa đăng ký tài khoản Gemini cá nhân. Bạn có thể gửi đăng ký bên dưới để Master Admin phê duyệt.";
+      if (myCredDeleteBtn) myCredDeleteBtn.hidden = true;
+      return;
+    }
+    const statusMap = {
+      pending_approval: "Đang chờ Master Admin phê duyệt",
+      approved: "Đã được Master Admin phê duyệt (sẵn sàng sử dụng)",
+      rejected: "Bị Master Admin từ chối",
+      revoked: "Đã bị Master Admin thu hồi",
+    };
+    const stText = statusMap[cred.status] || cred.status;
+    myCredStatusBox.textContent = `Tài khoản: ${cred.account_label || "—"} (${cred.key_hint || "****"}) · Model: ${cred.model || "gemini-2.5-flash"} · Trạng thái: ${stText}${cred.review_note ? ` · Ghi chú Admin: ${cred.review_note}` : ""}`;
+    if (myCredAccountInput && !myCredAccountInput.value) myCredAccountInput.value = cred.account_label || "";
+    if (myCredModelInput) myCredModelInput.value = cred.model || "gemini-2.5-flash";
+    if (myCredDeleteBtn) myCredDeleteBtn.hidden = false;
+  }
+
+  async function loadMyCredential() {
+    if (!state.admin?.isAdmin && !state.admin?.aiAssistantEnabled) return;
+    try {
+      const data = await apiRequest("/api/ai/my-credential", { sessionActivity: "passive", showBusy: false });
+      renderMyCredentialStatus(data.allow_user_own_gemini_key, data.credential);
+    } catch (_err) {
+      if (myCredCard) myCredCard.hidden = !Boolean(state.admin?.aiAllowUserOwnKey);
+    }
+  }
 
   function syncAiPanelRoleUi() {
     if (legacyBatchWrap) {
@@ -8905,7 +8951,8 @@ document.getElementById('publicHomeBtn')?.addEventListener('click', (e) => {
     resultPanel.hidden = false;
     currentPlanId = data.plan_id || null;
     if (replyBox) {
-      replyBox.textContent = data.reply || "";
+      const srcTag = data.key_source === "user_own" ? "[Key Gemini cá nhân] " : "[Key hệ thống] ";
+      replyBox.textContent = srcTag + (data.reply || "");
     }
     const warnings = Array.isArray(data.warnings) ? data.warnings : [];
     if (warningsBox) {
@@ -8979,7 +9026,7 @@ document.getElementById('publicHomeBtn')?.addEventListener('click', (e) => {
           <article class="list-card">
             <div class="list-card-header">
               <strong>${escapeHtml(row.plan_id)}</strong>
-              <span class="badge">${escapeHtml(row.username || "user")} · ${escapeHtml(row.status || "")}</span>
+              <span class="badge">${escapeHtml(row.username || "user")} · ${escapeHtml(row.status || "")} · ${row.key_source === "user_own" ? "Key cá nhân" : "Key hệ thống"}</span>
             </div>
             <p style="margin:4px 0;">${escapeHtml(row.prompt_text || "(Chỉ ảnh đính kèm)")}</p>
             ${row.summary ? `<p class="empty-note" style="margin:2px 0;">${escapeHtml(row.summary)}</p>` : ""}
@@ -8991,6 +9038,37 @@ document.getElementById('publicHomeBtn')?.addEventListener('click', (e) => {
       if (historyList) historyList.innerHTML = `<p class="empty-note">${escapeHtml(err.message)}</p>`;
     }
   }
+
+  myCredForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const accountLabel = String(myCredAccountInput?.value || "").trim();
+    const model = String(myCredModelInput?.value || "gemini-2.5-flash").trim();
+    const apiKey = String(myCredApiKeyInput?.value || "").trim();
+    try {
+      const data = await apiRequest("/api/ai/my-credential", {
+        method: "PUT",
+        body: JSON.stringify({ account_label: accountLabel, model, api_key: apiKey }),
+      });
+      if (myCredApiKeyInput) myCredApiKeyInput.value = "";
+      renderMyCredentialStatus(true, data.credential);
+      showToast(data.message || "Đã gửi đăng ký tài khoản Gemini cá nhân chờ Admin duyệt.");
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  myCredDeleteBtn?.addEventListener("click", async () => {
+    if (!window.confirm("Gỡ bỏ tài khoản Gemini cá nhân đã liên kết?")) return;
+    try {
+      const data = await apiRequest("/api/ai/my-credential", { method: "DELETE" });
+      if (myCredAccountInput) myCredAccountInput.value = "";
+      if (myCredApiKeyInput) myCredApiKeyInput.value = "";
+      renderMyCredentialStatus(true, null);
+      showToast(data.message || "Đã gỡ kết nối tài khoản Gemini cá nhân.");
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
 
   document.querySelectorAll("[data-ai-sample]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -9055,7 +9133,11 @@ document.getElementById('publicHomeBtn')?.addEventListener('click', (e) => {
     try {
       const data = await apiRequest("/api/ai/plan", {
         method: "POST",
-        body: JSON.stringify({ prompt: promptText, images: attachedImages }),
+        body: JSON.stringify({
+          prompt: promptText,
+          images: attachedImages,
+          key_mode: keyModeSelect ? keyModeSelect.value : "auto",
+        }),
       });
       renderAiPlanResult(data);
       await loadAiHistory();
@@ -9118,6 +9200,7 @@ document.getElementById('publicHomeBtn')?.addEventListener('click', (e) => {
   document.addEventListener("click", (event) => {
     if (event.target.closest('[data-menu="operations"]')) {
       syncAiPanelRoleUi();
+      void loadMyCredential();
       void loadAiHistory();
     }
   });

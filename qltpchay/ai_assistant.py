@@ -10,8 +10,11 @@ qltpchay/ai_assistant.py
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
 import ipaddress
 import json
+import os
 import secrets
 import time
 import unicodedata
@@ -19,8 +22,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from .config import _normalize_ai_config, resolve_effective_ai_api_key
+from .constants import DATA_DIR
 from .logger import log_error, log_info
 
 AI_ASSISTANT_PERMISSION = "ai_assistant_use"
@@ -36,6 +41,88 @@ ALLOWED_AI_ACTIONS = {
 }
 
 _RATE_LIMIT_BUCKETS: dict[str, list[float]] = {}
+
+
+def _get_credential_master_secret() -> bytes:
+    # #Issue202: Đọc secret mã hóa từ biến môi trường hoặc file nội bộ ngoài git (data/.ai_secret.key)
+    env_secret = str(os.environ.get("AI_CREDENTIAL_SECRET") or "").strip()
+    if env_secret:
+        return hashlib.sha256(env_secret.encode("utf-8")).digest()
+    key_file = Path(DATA_DIR) / ".ai_secret.key"
+    key_file.parent.mkdir(parents=True, exist_ok=True)
+    if key_file.exists():
+        raw = key_file.read_text(encoding="utf-8").strip()
+        if raw:
+            return hashlib.sha256(raw.encode("utf-8")).digest()
+    generated = secrets.token_hex(32)
+    key_file.write_text(generated, encoding="utf-8")
+    try:
+        os.chmod(key_file, 0o600)
+    except OSError:
+        pass
+    return hashlib.sha256(generated.encode("utf-8")).digest()
+
+
+def _derive_keystream(master_key: bytes, nonce: bytes, length: int) -> bytes:
+    out = bytearray()
+    counter = 0
+    while len(out) < length:
+        block = hmac.new(
+            master_key,
+            nonce + counter.to_bytes(4, "big"),
+            hashlib.sha256,
+        ).digest()
+        out.extend(block)
+        counter += 1
+    return bytes(out[:length])
+
+
+def encrypt_ai_secret(plaintext: str) -> str:
+    clean = str(plaintext or "").strip()
+    if not clean:
+        return ""
+    master = _get_credential_master_secret()
+    enc_key = hmac.new(master, b"ai-cred-enc-v1", hashlib.sha256).digest()
+    mac_key = hmac.new(master, b"ai-cred-mac-v1", hashlib.sha256).digest()
+    nonce = secrets.token_bytes(16)
+    pt_bytes = clean.encode("utf-8")
+    stream = _derive_keystream(enc_key, nonce, len(pt_bytes))
+    ct_bytes = bytes(a ^ b for a, b in zip(pt_bytes, stream))
+    tag = hmac.new(mac_key, nonce + ct_bytes, hashlib.sha256).digest()
+    return "v1:" + base64.urlsafe_b64encode(nonce + tag + ct_bytes).decode("ascii")
+
+
+def decrypt_ai_secret(ciphertext: str) -> str:
+    raw = str(ciphertext or "").strip()
+    if not raw or not raw.startswith("v1:"):
+        return ""
+    try:
+        blob = base64.urlsafe_b64decode(raw[3:].encode("ascii"))
+    except Exception:
+        return ""
+    if len(blob) < 48:
+        return ""
+    nonce, tag, ct_bytes = blob[:16], blob[16:48], blob[48:]
+    master = _get_credential_master_secret()
+    enc_key = hmac.new(master, b"ai-cred-enc-v1", hashlib.sha256).digest()
+    mac_key = hmac.new(master, b"ai-cred-mac-v1", hashlib.sha256).digest()
+    expected_tag = hmac.new(mac_key, nonce + ct_bytes, hashlib.sha256).digest()
+    if not hmac.compare_digest(tag, expected_tag):
+        return ""
+    stream = _derive_keystream(enc_key, nonce, len(ct_bytes))
+    try:
+        return bytes(a ^ b for a, b in zip(ct_bytes, stream)).decode("utf-8")
+    except UnicodeDecodeError:
+        return ""
+
+
+def mask_api_key(api_key: str) -> str:
+    clean = str(api_key or "").strip()
+    if not clean:
+        return ""
+    if len(clean) <= 8:
+        return "****"
+    return f"{clean[:4]}...{clean[-4:]}"
 
 
 def _strip_accents(text: str) -> str:
@@ -98,9 +185,80 @@ def public_ai_config(ai_config: dict | None) -> dict:
         "model": normalized["model"],
         "timeout_seconds": int(normalized["timeout_seconds"]),
         "max_actions_per_request": int(normalized["max_actions_per_request"]),
+        "allow_user_own_gemini_key": bool(normalized.get("allow_user_own_gemini_key", False)),
         "has_api_key": bool(effective_key),
         "api_key_source": key_source,
     }
+
+
+def resolve_ai_runtime_for_user(
+    *,
+    ai_config: dict | None,
+    store,
+    username: str,
+    key_mode: str = "auto",
+) -> tuple[dict, str]:
+    """Chọn cấu hình AI thực thi cho user: key hệ thống hoặc key Gemini cá nhân đã được Admin duyệt."""
+    normalized = _normalize_ai_config(ai_config or {})
+    allow_own = bool(normalized.get("allow_user_own_gemini_key", False))
+    clean_mode = str(key_mode or "auto").strip().lower()
+    if clean_mode not in {"auto", "user_own", "system"}:
+        clean_mode = "auto"
+
+    user_cred = store.get_ai_user_credential(username, include_secret=True) if username else None
+    cred_status = str((user_cred or {}).get("status") or "none")
+    user_decrypted_key = (
+        decrypt_ai_secret(user_cred.get("encrypted_api_key") or "")
+        if (user_cred and cred_status == "approved")
+        else ""
+    )
+
+    if clean_mode == "user_own":
+        if not allow_own:
+            raise ValueError("Hệ thống hiện không bật chế độ dùng tài khoản Gemini cá nhân.")
+        if not user_cred:
+            raise ValueError("Bạn chưa đăng ký tài khoản / API Key Gemini cá nhân.")
+        if cred_status != "approved":
+            status_map = {
+                "pending_approval": "đang chờ Master Admin phê duyệt",
+                "rejected": "đã bị Master Admin từ chối",
+                "revoked": "đã bị Master Admin thu hồi",
+            }
+            raise ValueError(f"Tài khoản Gemini cá nhân của bạn {status_map.get(cred_status, 'chưa được duyệt')}.")
+        if not user_decrypted_key:
+            raise ValueError("Không giải mã được API Key cá nhân. Vui lòng cập nhật lại để Admin duyệt.")
+        return (
+            {
+                **normalized,
+                "provider": "gemini",
+                "base_url": "https://generativelanguage.googleapis.com/v1beta",
+                "model": str(user_cred.get("model") or normalized["model"] or "gemini-2.5-flash").strip(),
+                "api_key": user_decrypted_key,
+                "_override_api_key": user_decrypted_key,
+            },
+            "user_own",
+        )
+
+    if clean_mode == "auto" and allow_own and cred_status == "approved" and user_decrypted_key:
+        return (
+            {
+                **normalized,
+                "provider": "gemini",
+                "base_url": "https://generativelanguage.googleapis.com/v1beta",
+                "model": str(user_cred.get("model") or normalized["model"] or "gemini-2.5-flash").strip(),
+                "api_key": user_decrypted_key,
+                "_override_api_key": user_decrypted_key,
+            },
+            "user_own",
+        )
+
+    # Dùng key hệ thống
+    sys_key, _src = resolve_effective_ai_api_key(normalized)
+    if not sys_key:
+        if allow_own and cred_status == "pending_approval":
+            raise ValueError("Tài khoản Gemini cá nhân của bạn đang chờ Master Admin phê duyệt (và hệ thống chưa đặt API Key chung).")
+        raise ValueError("Hệ thống chưa cấu hình API Key chung và bạn chưa có tài khoản Gemini cá nhân được duyệt.")
+    return normalized, "system"
 
 
 def user_can_use_ai_assistant(*, ai_config: dict | None, role: str, permissions: list[str] | set[str]) -> bool:
@@ -380,7 +538,11 @@ def request_ai_action_plan(
 ) -> dict:
     normalized = _normalize_ai_config(ai_config or {})
     base_url = validate_ai_base_url(normalized["base_url"], allow_local=False)
-    api_key, _source = resolve_effective_ai_api_key(normalized)
+    override_key = str((ai_config or {}).get("_override_api_key") or "").strip()
+    if override_key:
+        api_key = override_key
+    else:
+        api_key, _source = resolve_effective_ai_api_key(normalized)
     if not api_key:
         raise ValueError("Hệ thống chưa được cấu hình API Key cho Trợ lý AI.")
 

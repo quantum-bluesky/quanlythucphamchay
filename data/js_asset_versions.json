@@ -1,9 +1,9 @@
 {
-  "app_version": "4.6.3",
+  "app_version": "4.6.4",
   "files": {
     "app.js": {
       "counter": 1,
-      "sha256": "9943c410c0753b8a3a19448ba2787011b91d657429bb67fc10da80e7ccd8a6f7"
+      "sha256": "6583efa816c552be186e44e5d72b9a4388acf4e012307906a709978346ddf82c"
     },
     "bootstrap.js": {
       "counter": 1,
@@ -43,7 +43,7 @@
     },
     "modules/controllers/reports-admin-controller.js": {
       "counter": 1,
-      "sha256": "21c50ea0003adf694c883a935f1b5efacdcf3361555272d3c905803ddfaa3237"
+      "sha256": "1362a43839a8a7150ea2fdd5ad688810f41718ac80024ee1f5d3481929a210ff"
     },
     "modules/controllers/sales-controller.js": {
       "counter": 1,
@@ -75,7 +75,7 @@
     },
     "modules/screen-config.js": {
       "counter": 1,
-      "sha256": "0ccfad78b0c595ec7d16116b26f1419d0beacde74ee1a5b16b28a7d81460c148"
+      "sha256": "445ea3ca8bc79023d8a420ecc21449fd8a76e72ea682ab6eade370a12d23662a"
     },
     "modules/sync-runtime.js": {
       "counter": 1,

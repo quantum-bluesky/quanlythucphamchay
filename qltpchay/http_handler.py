@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, parse_qsl, urlparse
 from qltpchay.logger import log_error, log_info
 from qltpchay.lunar_calendar import PREORDER_REMINDER_WINDOW_DAYS, next_preorder_lunar_date, solar_to_vietnamese_lunar
 
+from .ai_assistant import user_can_use_ai_assistant
 from .auth import build_port_scoped_cookie_name, build_session_cookie_name_candidates, parse_cookie_header
 from . import constants as constants
 from . import helpers
@@ -3028,18 +3029,35 @@ def create_handler(store, admin_sessions, system_config: dict | None = None):
             configured_admin_path = str((system_config or {}).get("admin_path", "/admin")).lower()
             if not configured_admin_path.startswith("/"):
                 configured_admin_path = "/" + configured_admin_path
-                
+
+            session_permissions = [
+                str(permission or "").strip()
+                for permission in ((session or {}).get("permissions") or [])
+                if str(permission or "").strip()
+            ]
+            ai_cfg = (system_config or {}).get("ai") or {}
+            ai_enabled_for_session = bool(session) and user_can_use_ai_assistant(
+                ai_config=ai_cfg,
+                role=role,
+                permissions=session_permissions,
+            )
+            ai_allow_own = bool(ai_cfg.get("allow_user_own_gemini_key", False))
+            user_cred_status = "none"
+            if session and username and ai_allow_own and hasattr(store, "get_ai_user_credential"):
+                cred = store.get_ai_user_credential(username, include_secret=False)
+                if cred:
+                    user_cred_status = str(cred.get("status") or "none")
+
             return {
                 "authenticated": bool(session),
                 "username": username,
                 "role": role,
                 "admin_path": configured_admin_path,
-                "permissions": [
-                    str(permission or "").strip()
-                    for permission in ((session or {}).get("permissions") or [])
-                    if str(permission or "").strip()
-                ],
+                "permissions": session_permissions,
                 "is_admin": role == "admin",
+                "ai_assistant_enabled": ai_enabled_for_session,
+                "ai_allow_user_own_key": ai_allow_own,
+                "ai_user_credential_status": user_cred_status,
                 "enable_login": auth_enabled,
                 "enable_admin_locked_edit": bool((system_config or {}).get("EnableAdminLockedEdit", False)),
                 "session_started_at": str(session.get("started_at") or "") if session else "",

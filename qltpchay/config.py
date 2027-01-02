@@ -214,11 +214,12 @@ DEFAULT_AI_CONFIG = {
     "api_key": "",
     "timeout_seconds": 35,
     "max_actions_per_request": 10,
+    "allow_user_own_gemini_key": False,
 }
 
 
 def _normalize_ai_config(raw_ai, defaults: dict | None = None) -> dict:
-    #Issue200: Chuẩn hóa cấu hình Trợ lý AI runtime (không đưa api_key thật vào git)
+    #Issue200 & #Issue202: Chuẩn hóa cấu hình Trợ lý AI runtime (không đưa api_key thật vào git)
     defaults = defaults or DEFAULT_AI_CONFIG
     raw_ai = raw_ai if isinstance(raw_ai, dict) else {}
     provider = str(raw_ai.get("provider") or defaults.get("provider", "gemini")).strip().lower()
@@ -252,6 +253,9 @@ def _normalize_ai_config(raw_ai, defaults: dict | None = None) -> dict:
         "api_key": str(raw_ai.get("api_key") or defaults.get("api_key", "")).strip(),
         "timeout_seconds": timeout_seconds,
         "max_actions_per_request": max_actions,
+        "allow_user_own_gemini_key": bool(
+            raw_ai.get("allow_user_own_gemini_key", defaults.get("allow_user_own_gemini_key", False))
+        ),
     }
 
 

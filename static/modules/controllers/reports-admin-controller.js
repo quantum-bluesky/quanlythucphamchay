@@ -436,6 +436,7 @@ export function registerReportsAdminControllerEvents(contract) {
 
   function fillAiConfig(ai = {}, users = [], environment = "—") {
     setAiField("enabled", ai.enabled);
+    setAiField("allow_user_own_gemini_key", ai.allow_user_own_gemini_key);
     setAiField("provider", ai.provider || "gemini");
     setAiField("base_url", ai.base_url || "https://generativelanguage.googleapis.com/v1beta");
     setAiField("model", ai.model || "gemini-2.5-flash");
@@ -446,9 +447,9 @@ export function registerReportsAdminControllerEvents(contract) {
       if (ai.api_key_source === "env") {
         aiKeyState.textContent = "Đang dùng API Key từ biến môi trường AI_API_KEY của server (ưu tiên cao nhất).";
       } else if (ai.has_api_key) {
-        aiKeyState.textContent = "Đã lưu API Key trong cấu hình runtime. Để trống ô khóa để giữ nguyên.";
+        aiKeyState.textContent = "Đã lưu API Key hệ thống trong cấu hình runtime. Để trống ô khóa để giữ nguyên.";
       } else {
-        aiKeyState.textContent = "Chưa có API Key. Hãy nhập API Key Gemini hoặc đặt biến môi trường AI_API_KEY.";
+        aiKeyState.textContent = "Chưa có API Key hệ thống. Hãy nhập API Key Gemini hoặc đặt biến môi trường AI_API_KEY.";
       }
     }
     if (aiConfigStatus) {
@@ -471,6 +472,185 @@ export function registerReportsAdminControllerEvents(contract) {
     }
   }
 
+  // #Issue202: Giám sát AI, Phê duyệt Gemini cá nhân, Thống kê theo User & Audit Trail
+  const aiAuditReloadButton = document.getElementById("adminAiAuditReloadButton");
+  const aiCredentialsList = document.getElementById("adminAiCredentialsList");
+  const aiUsageList = document.getElementById("adminAiUsageList");
+  const aiAuditUserInput = document.getElementById("adminAiAuditUserInput");
+  const aiAuditEventSelect = document.getElementById("adminAiAuditEventSelect");
+  const aiAuditFromDate = document.getElementById("adminAiAuditFromDate");
+  const aiAuditToDate = document.getElementById("adminAiAuditToDate");
+  const aiAuditFilterButton = document.getElementById("adminAiAuditFilterButton");
+  const aiAuditStatus = document.getElementById("adminAiAuditStatus");
+  const aiAuditEventsList = document.getElementById("adminAiAuditEventsList");
+  const aiActivityLogsList = document.getElementById("adminAiActivityLogsList");
+
+  function renderAdminAiCredentials(credentials = []) {
+    if (!aiCredentialsList) return;
+    const rows = Array.isArray(credentials) ? credentials : [];
+    if (!rows.length) {
+      aiCredentialsList.innerHTML = '<div class="empty-state">Chưa có user nào đăng ký tài khoản Gemini cá nhân.</div>';
+      return;
+    }
+    const statusLabels = {
+      pending_approval: { text: "Chờ duyệt", cls: "warning" },
+      approved: { text: "Đã duyệt", cls: "paid" },
+      rejected: { text: "Từ chối", cls: "cancelled" },
+      revoked: { text: "Đã thu hồi", cls: "cancelled" },
+    };
+    aiCredentialsList.innerHTML = rows.map((cred) => {
+      const uname = String(cred.username || "");
+      const st = statusLabels[cred.status] || { text: cred.status || "—", cls: "draft" };
+      const approveBtn = cred.status !== "approved"
+        ? `<button type="button" class="primary-button compact-button" data-ai-cred-review="approved" data-ai-cred-user="${escapeHtml(uname)}">Duyệt</button>`
+        : "";
+      const rejectBtn = cred.status === "pending_approval"
+        ? `<button type="button" class="danger-button compact-button" data-ai-cred-review="rejected" data-ai-cred-user="${escapeHtml(uname)}">Từ chối</button>`
+        : "";
+      const revokeBtn = cred.status === "approved"
+        ? `<button type="button" class="danger-button compact-button" data-ai-cred-review="revoked" data-ai-cred-user="${escapeHtml(uname)}">Thu hồi</button>`
+        : "";
+      return `
+        <article class="report-card">
+          <div class="report-card-head">
+            <strong>${escapeHtml(uname)} · ${escapeHtml(cred.account_label || "Chưa ghi email")}</strong>
+            <span class="status-pill ${st.cls}">${escapeHtml(st.text)}</span>
+          </div>
+          <div class="report-card-row">
+            <span>Model: ${escapeHtml(cred.model || "gemini-2.5-flash")} · Key: <code>${escapeHtml(cred.key_hint || "****")}</code></span>
+            <span>Cập nhật: ${escapeHtml(String(cred.updated_at || "").replace("T", " ").slice(0, 19))}</span>
+          </div>
+          ${cred.review_note ? `<div class="report-card-row"><span>Ghi chú duyệt (${escapeHtml(cred.reviewed_by || "admin")}): ${escapeHtml(cred.review_note)}</span></div>` : ""}
+          <div class="row-actions" style="margin-top: 6px;">${approveBtn}${rejectBtn}${revokeBtn}</div>
+        </article>
+      `;
+    }).join("");
+  }
+
+  function renderAdminAiUsage(usageRows = []) {
+    if (!aiUsageList) return;
+    const rows = Array.isArray(usageRows) ? usageRows : [];
+    if (!rows.length) {
+      aiUsageList.innerHTML = '<div class="empty-state">Chưa có dữ liệu sử dụng Trợ lý AI trong khoảng lọc.</div>';
+      return;
+    }
+    aiUsageList.innerHTML = rows.map((u) => `
+      <article class="report-card">
+        <div class="report-card-head">
+          <strong>${escapeHtml(u.username || "unknown")} (${escapeHtml(u.role || "user")})</strong>
+          <span class="badge">Tổng ${Number(u.total_plans || 0)} lượt</span>
+        </div>
+        <div class="report-card-row">
+          <span>Thực thi: <strong>${Number(u.executed_count || 0)}</strong> · Tra cứu: ${Number(u.answered_count || 0)} · Hủy: ${Number(u.cancelled_count || 0)} · Lỗi: ${Number(u.failed_count || 0)}</span>
+          <span>Ảnh: ${Number(u.total_images || 0)} · Key hệ thống: ${Number(u.system_key_uses || 0)} · Key cá nhân: ${Number(u.user_own_key_uses || 0)}</span>
+        </div>
+        <div class="report-card-row">
+          <span>Hoạt động gần nhất: ${escapeHtml(String(u.last_activity_at || "").replace("T", " ").slice(0, 19))}</span>
+        </div>
+      </article>
+    `).join("");
+  }
+
+  function renderAdminAiAuditData(payload = {}) {
+    renderAdminAiCredentials(payload.credentials);
+    renderAdminAiUsage(payload.usage_summary);
+    if (aiAuditEventsList) {
+      const events = Array.isArray(payload.audit_events) ? payload.audit_events : [];
+      aiAuditEventsList.innerHTML = events.length
+        ? events.map((ev) => `
+            <article class="report-card">
+              <div class="report-card-head">
+                <strong>${escapeHtml(ev.event_type || "")}</strong>
+                <span class="status-pill ${ev.status === "failed" ? "cancelled" : (ev.status === "warning" ? "warning" : "paid")}">${escapeHtml(ev.actor_username || "system")} · ${escapeHtml(ev.status || "ok")}</span>
+              </div>
+              <div class="report-card-row">
+                <span>${escapeHtml(ev.summary || "")}</span>
+                <span>${ev.key_source ? `Nguồn: ${escapeHtml(ev.key_source)} · ` : ""}${escapeHtml(String(ev.created_at || "").replace("T", " ").slice(0, 19))}</span>
+              </div>
+            </article>
+          `).join("")
+        : '<div class="empty-state">Không có sự kiện audit nào khớp bộ lọc.</div>';
+    }
+    if (aiActivityLogsList) {
+      const logs = Array.isArray(payload.activity_logs) ? payload.activity_logs : [];
+      aiActivityLogsList.innerHTML = logs.length
+        ? logs.map((row) => `
+            <article class="report-card">
+              <div class="report-card-head">
+                <strong>${escapeHtml(row.username || "user")} · ${escapeHtml(row.plan_id || "")}</strong>
+                <span class="badge">${escapeHtml(row.status || "")} · ${row.key_source === "user_own" ? "Key cá nhân" : "Key hệ thống"}</span>
+              </div>
+              <div class="report-card-row"><span>${escapeHtml(row.prompt_text || "(Chỉ ảnh)")}</span></div>
+              <div class="report-card-row">
+                <span>${Number(row.actions_count || 0)} hành động · ${Number(row.image_count || 0)} ảnh · ${escapeHtml(row.model || "")}</span>
+                <span>${escapeHtml(String(row.created_at || "").replace("T", " ").slice(0, 19))}</span>
+              </div>
+            </article>
+          `).join("")
+        : '<div class="empty-state">Không có lịch sử yêu cầu AI nào khớp bộ lọc.</div>';
+    }
+    if (aiAuditStatus) {
+      aiAuditStatus.textContent = `Đã tải ${(payload.audit_events || []).length} sự kiện audit và ${(payload.activity_logs || []).length} nhật ký yêu cầu.`;
+    }
+  }
+
+  async function loadAiAuditDashboard() {
+    if (!aiCredentialsList && !aiAuditEventsList) return;
+    const params = new URLSearchParams();
+    if (aiAuditUserInput?.value?.trim()) params.set("username", aiAuditUserInput.value.trim());
+    if (aiAuditEventSelect?.value?.trim()) params.set("event_type", aiAuditEventSelect.value.trim());
+    if (aiAuditFromDate?.value?.trim()) params.set("from_date", aiAuditFromDate.value.trim());
+    if (aiAuditToDate?.value?.trim()) params.set("to_date", aiAuditToDate.value.trim());
+    params.set("limit", "60");
+    try {
+      const data = await actions.apiRequest(`/api/admin/ai-audit?${params.toString()}`, { showBusy: false });
+      renderAdminAiAuditData(data);
+    } catch (error) {
+      if (aiAuditStatus) aiAuditStatus.textContent = `Không tải được dữ liệu giám sát AI: ${error.message}`;
+    }
+  }
+
+  aiAuditReloadButton?.addEventListener("click", () => {
+    void loadAiAuditDashboard();
+  });
+
+  aiAuditFilterButton?.addEventListener("click", () => {
+    void loadAiAuditDashboard();
+  });
+
+  aiCredentialsList?.addEventListener("click", async (event) => {
+    const btn = event.target.closest("[data-ai-cred-review]");
+    if (!btn) return;
+    const decision = btn.dataset.aiCredReview;
+    const uname = btn.dataset.aiCredUser;
+    if (!decision || !uname) return;
+    let note = "";
+    if (decision === "rejected" || decision === "revoked") {
+      const promptMsg = decision === "rejected"
+        ? `Nhập lý do từ chối tài khoản Gemini cá nhân của "${uname}" (tùy chọn):`
+        : `Nhập lý do thu hồi quyền dùng Gemini cá nhân của "${uname}" (tùy chọn):`;
+      const entered = window.prompt(promptMsg, "");
+      if (entered === null) return;
+      note = entered.trim();
+    } else if (!window.confirm(`Phê duyệt cho user "${uname}" sử dụng tài khoản Gemini cá nhân?`)) {
+      return;
+    }
+    btn.disabled = true;
+    try {
+      const data = await actions.apiRequest(`/api/admin/ai-credentials/${encodeURIComponent(uname)}/review`, {
+        method: "POST",
+        body: JSON.stringify({ decision, note }),
+        showBusy: false,
+      });
+      actions.showToast(data.message || "Đã cập nhật trạng thái phê duyệt.");
+      await loadAiAuditDashboard();
+    } catch (error) {
+      actions.showToast(error.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   aiConfigForm?.elements.namedItem("provider")?.addEventListener("change", (event) => {
     const provider = String(event.target.value || "gemini");
     const baseInput = aiConfigForm.elements.namedItem("base_url");
@@ -486,17 +666,22 @@ export function registerReportsAdminControllerEvents(contract) {
 
   aiReloadButton?.addEventListener("click", () => {
     void loadAiConfig();
+    void loadAiAuditDashboard();
   });
 
   if (adminViewSection && typeof MutationObserver !== "undefined") {
     new MutationObserver(() => {
-      if (adminViewSection.classList.contains("is-active") && state.admin?.isAdmin) void loadAiConfig();
+      if (adminViewSection.classList.contains("is-active") && state.admin?.isAdmin) {
+        void loadAiConfig();
+        void loadAiAuditDashboard();
+      }
     }).observe(adminViewSection, { attributes: true, attributeFilter: ["class"] });
   }
 
   document.addEventListener("click", (event) => {
     if (event.target.closest('[data-menu="admin"]') && state.admin?.isAdmin) {
       void loadAiConfig();
+      void loadAiAuditDashboard();
     }
   });
 
@@ -509,6 +694,7 @@ export function registerReportsAdminControllerEvents(contract) {
         method: "PUT",
         body: JSON.stringify({
           enabled: Boolean(aiConfigForm.elements.namedItem("enabled")?.checked),
+          allow_user_own_gemini_key: Boolean(aiConfigForm.elements.namedItem("allow_user_own_gemini_key")?.checked),
           provider: String(fd.get("provider") || "gemini"),
           base_url: String(fd.get("base_url") || "").trim(),
           model: String(fd.get("model") || "").trim(),
@@ -521,6 +707,7 @@ export function registerReportsAdminControllerEvents(contract) {
       fillAiConfig(data.ai, data.users, data.environment);
       if (aiConfigStatus) aiConfigStatus.textContent = data.message || "Đã lưu cấu hình Trợ lý AI.";
       actions.showToast(data.message || "Đã lưu cấu hình Trợ lý AI.");
+      void loadAiAuditDashboard();
     } catch (error) {
       if (aiConfigStatus) aiConfigStatus.textContent = error.message;
       actions.showToast(error.message, true);
@@ -567,6 +754,7 @@ export function registerReportsAdminControllerEvents(contract) {
       renderAiUsersList(data.users);
       if (aiUsersStatus) aiUsersStatus.textContent = data.message || "Đã lưu phân quyền AI.";
       actions.showToast(data.message || "Đã lưu phân quyền AI.");
+      void loadAiAuditDashboard();
     } catch (error) {
       if (aiUsersStatus) aiUsersStatus.textContent = error.message;
       actions.showToast(error.message, true);
