@@ -149,12 +149,19 @@ def is_vertex_express_api_key(api_key: str) -> bool:
     return str(api_key or "").strip().startswith("AQ.")
 
 
-def _build_gemini_endpoint(base_url: str, model: str, api_key: str, *, action: str) -> tuple[str, bool]:
-    """Trả về (target_url, is_vertex_express). Hỗ trợ cả Google AI Studio và Vertex AI Express Mode."""
+def _build_gemini_endpoint(
+    base_url: str,
+    model: str,
+    api_key: str,
+    *,
+    action: str,
+    force_vertex: bool = False,
+) -> tuple[str, bool]:
+    """Trả về (target_url, is_vertex_express). Mặc định giữ base_url (AI Studio) vì cả AI Studio lẫn Vertex Express đều cấp key 'AQ.'."""
     clean_model = normalize_ai_model_id(model)
     safe_model = urllib.parse.quote(clean_model, safe="-_.")
     clean_base = str(base_url or "").strip().rstrip("/")
-    use_vertex = is_vertex_express_api_key(api_key) or ("aiplatform.googleapis.com" in clean_base.lower())
+    use_vertex = force_vertex or ("aiplatform.googleapis.com" in clean_base.lower())
     if use_vertex:
         vertex_base = (
             clean_base
@@ -200,7 +207,7 @@ def _classify_ai_http_error(code: int, body_text: str, *, model: str, provider: 
         )
     if raw_reason == "API_KEY_SERVICE_BLOCKED" or code in (401, 403) or raw_status == "PERMISSION_DENIED":
         return (
-            "API Key AI không hợp lệ hoặc không có quyền truy cập dịch vụ/model này.",
+            f"API Key AI không hợp lệ hoặc không có quyền truy cập dịch vụ/model này (HTTP {code} • {diag_tag}).",
             diag_tag,
         )
     if code == 404 or raw_status == "NOT_FOUND" or ("model" in lower_msg and "not found" in lower_msg):
@@ -332,16 +339,11 @@ def resolve_ai_runtime_for_user(
         if not user_decrypted_key:
             raise ValueError("Không giải mã được API Key cá nhân. Vui lòng cập nhật lại để Admin duyệt.")
         resolved_model = normalize_ai_model_id(user_cred.get("model") or normalized["model"] or "gemini-2.5-flash")
-        resolved_base = (
-            "https://aiplatform.googleapis.com/v1"
-            if is_vertex_express_api_key(user_decrypted_key)
-            else "https://generativelanguage.googleapis.com/v1beta"
-        )
         return (
             {
                 **normalized,
                 "provider": "gemini",
-                "base_url": resolved_base,
+                "base_url": "https://generativelanguage.googleapis.com/v1beta",
                 "model": resolved_model,
                 "api_key": user_decrypted_key,
                 "_override_api_key": user_decrypted_key,
@@ -351,16 +353,11 @@ def resolve_ai_runtime_for_user(
 
     if clean_mode == "auto" and allow_own and cred_status == "approved" and user_decrypted_key:
         resolved_model = normalize_ai_model_id(user_cred.get("model") or normalized["model"] or "gemini-2.5-flash")
-        resolved_base = (
-            "https://aiplatform.googleapis.com/v1"
-            if is_vertex_express_api_key(user_decrypted_key)
-            else "https://generativelanguage.googleapis.com/v1beta"
-        )
         return (
             {
                 **normalized,
                 "provider": "gemini",
-                "base_url": resolved_base,
+                "base_url": "https://generativelanguage.googleapis.com/v1beta",
                 "model": resolved_model,
                 "api_key": user_decrypted_key,
                 "_override_api_key": user_decrypted_key,
@@ -461,81 +458,107 @@ def test_ai_connection(ai_config: dict | None) -> dict:
             "message": "Chưa cấu hình API Key cho Trợ lý AI (nhập trong Master Admin hoặc đặt biến môi trường AI_API_KEY).",
         }
 
+    def _build_test_req(force_vertex: bool = False) -> urllib.request.Request:
+        if provider == "gemini":
+            t_url, is_vertex = _build_gemini_endpoint(base_url, model, api_key, action="get_model", force_vertex=force_vertex)
+            if is_vertex:
+                return urllib.request.Request(
+                    t_url,
+                    data=json.dumps({"contents": [{"role": "user", "parts": [{"text": "ping"}]}]}).encode("utf-8"),
+                    headers={
+                        "Content-Type": "application/json",
+                        "x-goog-api-key": api_key,
+                        "Accept": "application/json",
+                    },
+                    method="POST",
+                )
+            return urllib.request.Request(
+                t_url,
+                headers={"x-goog-api-key": api_key, "Accept": "application/json"},
+                method="GET",
+            )
+        return urllib.request.Request(
+            f"{base_url}/models",
+            headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
+            method="GET",
+        )
+
     if provider == "gemini":
         model = normalize_ai_model_id(model)
-        target_url, is_vertex = _build_gemini_endpoint(base_url, model, api_key, action="get_model")
-        if is_vertex:
-            headers = {
-                "Content-Type": "application/json",
-                "x-goog-api-key": api_key,
-                "Accept": "application/json",
-            }
-            req = urllib.request.Request(
-                target_url,
-                data=json.dumps({"contents": [{"role": "user", "parts": [{"text": "ping"}]}]}).encode("utf-8"),
-                headers=headers,
-                method="POST",
-            )
-        else:
-            headers = {
-                "x-goog-api-key": api_key,
-                "Accept": "application/json",
-            }
-            req = urllib.request.Request(target_url, headers=headers, method="GET")
-    else:
-        target_url = f"{base_url}/models"
-        headers = {
-            "Authorization": f"Bearer {api_key}",
-            "Accept": "application/json",
-        }
-        req = urllib.request.Request(target_url, headers=headers, method="GET")
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            status_code = getattr(resp, "status", 200)
-            body_raw = resp.read(65536).decode("utf-8", errors="replace")
+
+    can_vertex_fallback = (
+        provider == "gemini"
+        and is_vertex_express_api_key(api_key)
+        and "aiplatform.googleapis.com" not in base_url.lower()
+    )
+    attempts = [False, True] if can_vertex_fallback else [False]
+    last_http_err: tuple[int, str] | None = None
+
+    for idx, force_vertex in enumerate(attempts):
+        req = _build_test_req(force_vertex=force_vertex)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                status_code = getattr(resp, "status", 200)
+                body_raw = resp.read(65536).decode("utf-8", errors="replace")
+                try:
+                    json.loads(body_raw)
+                except json.JSONDecodeError:
+                    pass
+                log_info(
+                    f"[Issue200] AI connection test succeeded: provider={provider} model={model} key_source={key_source} vertex_fallback={force_vertex} status={status_code}"
+                )
+                return {
+                    "ok": True,
+                    "provider": provider,
+                    "model": model,
+                    "tested_at": tested_at,
+                    "api_key_source": key_source,
+                    "message": f"Kết nối AI thành công ({provider} • {model}).",
+                }
+        except urllib.error.HTTPError as err:
+            code = int(getattr(err, "code", 0) or 0)
+            err_body = ""
             try:
-                json.loads(body_raw)
-            except json.JSONDecodeError:
+                err_body = err.read(16384).decode("utf-8", errors="replace")
+            except Exception:
                 pass
-            log_info(
-                f"[Issue200] AI connection test succeeded: provider={provider} model={model} key_source={key_source} status={status_code}"
+            last_http_err = (code, err_body)
+            is_key_surface_mismatch = code in (401, 403) or (
+                code == 400 and ("API_KEY_INVALID" in err_body or "api key not valid" in err_body.lower())
+            )
+            if idx == 0 and len(attempts) > 1 and is_key_surface_mismatch:
+                continue
+            msg, diag_tag = _classify_ai_http_error(code, err_body, model=model, provider=provider)
+            log_error(
+                f"[Issue200] AI connection test HTTP error: provider={provider} model={model} status={code} reason={diag_tag}",
+                exc_info=True,
             )
             return {
-                "ok": True,
+                "ok": False,
                 "provider": provider,
                 "model": model,
                 "tested_at": tested_at,
-                "api_key_source": key_source,
-                "message": f"Kết nối AI thành công ({provider} • {model}).",
+                "message": msg,
             }
-    except urllib.error.HTTPError as err:
-        code = int(getattr(err, "code", 0) or 0)
-        err_body = ""
-        try:
-            err_body = err.read(16384).decode("utf-8", errors="replace")
         except Exception:
-            pass
-        msg, diag_tag = _classify_ai_http_error(code, err_body, model=model, provider=provider)
-        log_error(
-            f"[Issue200] AI connection test HTTP error: provider={provider} model={model} status={code} reason={diag_tag}",
-            exc_info=True,
-        )
-        return {
-            "ok": False,
-            "provider": provider,
-            "model": model,
-            "tested_at": tested_at,
-            "message": msg,
-        }
-    except Exception:
-        log_error(f"[Issue200] AI connection test network error: provider={provider} model={model}", exc_info=True)
-        return {
-            "ok": False,
-            "provider": provider,
-            "model": model,
-            "tested_at": tested_at,
-            "message": "Không thể kết nối tới máy chủ AI. Kiểm tra mạng hoặc URL cấu hình.",
-        }
+            log_error(f"[Issue200] AI connection test network error: provider={provider} model={model}", exc_info=True)
+            return {
+                "ok": False,
+                "provider": provider,
+                "model": model,
+                "tested_at": tested_at,
+                "message": "Không thể kết nối tới máy chủ AI. Kiểm tra mạng hoặc URL cấu hình.",
+            }
+
+    code, err_body = last_http_err or (500, "")
+    msg, _tag = _classify_ai_http_error(code, err_body, model=model, provider=provider)
+    return {
+        "ok": False,
+        "provider": provider,
+        "model": model,
+        "tested_at": tested_at,
+        "message": msg,
+    }
 
 
 def build_store_context_for_ai(store) -> dict:
@@ -731,32 +754,60 @@ def request_ai_action_plan(
             "Authorization": f"Bearer {api_key}",
         }
 
-    req = urllib.request.Request(
-        target_url,
-        data=json.dumps(body_payload, ensure_ascii=False).encode("utf-8"),
-        headers=headers,
-        method="POST",
+    encoded_body = json.dumps(body_payload, ensure_ascii=False).encode("utf-8")
+    can_vertex_fallback = (
+        provider == "gemini"
+        and is_vertex_express_api_key(api_key)
+        and "aiplatform.googleapis.com" not in base_url.lower()
     )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            raw_body = resp.read(2 * 1024 * 1024).decode("utf-8", errors="replace")
-            data = json.loads(raw_body)
-    except urllib.error.HTTPError as err:
-        code = int(getattr(err, "code", 0) or 0)
-        err_body = ""
-        try:
-            err_body = err.read(16384).decode("utf-8", errors="replace")
-        except Exception:
-            pass
-        friendly_msg, diag_tag = _classify_ai_http_error(code, err_body, model=model, provider=provider)
-        log_error(
-            f"[Issue201] AI planner HTTP error: provider={provider} model={model} status={code} reason={diag_tag}",
-            exc_info=True,
+    candidate_urls = [target_url]
+    if can_vertex_fallback:
+        fallback_url, _ = _build_gemini_endpoint(
+            base_url, model, api_key, action="generateContent", force_vertex=True
         )
-        raise ValueError(friendly_msg) from None
-    except Exception:
-        log_error(f"[Issue201] AI planner request error: provider={provider} model={model}", exc_info=True)
-        raise ValueError("Không thể kết nối tới máy chủ AI. Vui lòng thử lại sau.") from None
+        if fallback_url != target_url:
+            candidate_urls.append(fallback_url)
+
+    data = None
+    for idx, req_url in enumerate(candidate_urls):
+        req = urllib.request.Request(
+            req_url,
+            data=encoded_body,
+            headers=headers,
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw_body = resp.read(2 * 1024 * 1024).decode("utf-8", errors="replace")
+                data = json.loads(raw_body)
+                break
+        except urllib.error.HTTPError as err:
+            code = int(getattr(err, "code", 0) or 0)
+            err_body = ""
+            try:
+                err_body = err.read(16384).decode("utf-8", errors="replace")
+            except Exception:
+                pass
+            is_key_surface_mismatch = code in (401, 403) or (
+                code == 400 and ("API_KEY_INVALID" in err_body or "api key not valid" in err_body.lower())
+            )
+            if idx == 0 and len(candidate_urls) > 1 and is_key_surface_mismatch:
+                log_info(
+                    f"[Issue203] Gemini AQ. key received HTTP {code} on primary endpoint; retrying Vertex Express endpoint."
+                )
+                continue
+            friendly_msg, diag_tag = _classify_ai_http_error(code, err_body, model=model, provider=provider)
+            log_error(
+                f"[Issue201] AI planner HTTP error: provider={provider} model={model} status={code} reason={diag_tag}",
+                exc_info=True,
+            )
+            raise ValueError(friendly_msg) from None
+        except Exception:
+            log_error(f"[Issue201] AI planner request error: provider={provider} model={model}", exc_info=True)
+            raise ValueError("Không thể kết nối tới máy chủ AI. Vui lòng thử lại sau.") from None
+
+    if data is None:
+        raise ValueError("Không nhận được phản hồi hợp lệ từ máy chủ AI.")
 
     if provider == "gemini":
         candidates = data.get("candidates") or []

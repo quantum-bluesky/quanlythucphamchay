@@ -1,5 +1,5 @@
 {
-  "app_version": "4.6.5",
+  "app_version": "4.6.6",
   "files": {
     "app.js": {
       "counter": 1,

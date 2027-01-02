@@ -315,11 +315,26 @@ class AiUserCredentialsAndAuditTests(unittest.TestCase):
         self.assertTrue(is_vertex_express_api_key("AQ.Ab8RN6MockVertexKey123456"))
         self.assertFalse(is_vertex_express_api_key("AIzaSyMockAIStudioKey123456"))
 
+        # AQ. key defaults to AI Studio (generativelanguage) because AI Studio also issues AQ. keys
+        url_aq_default, is_v_default = _build_gemini_endpoint(
+            "https://generativelanguage.googleapis.com/v1beta",
+            "Gemini 3.5 Flash Lite",
+            "AQ.Ab8RN6MockKey123456",
+            action="generateContent",
+        )
+        self.assertFalse(is_v_default)
+        self.assertEqual(
+            url_aq_default,
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        )
+
+        # Fallback (force_vertex=True) routes to Vertex AI Express Mode
         url_vertex, is_v = _build_gemini_endpoint(
             "https://generativelanguage.googleapis.com/v1beta",
             "Gemini 3.5 Flash Lite",
             "AQ.Ab8RN6MockVertexKey123456",
             action="generateContent",
+            force_vertex=True,
         )
         self.assertTrue(is_v)
         self.assertEqual(
@@ -332,6 +347,7 @@ class AiUserCredentialsAndAuditTests(unittest.TestCase):
             "Gemini 3.5 Flash Lite",
             "AQ.Ab8RN6MockVertexKey123456",
             action="get_model",
+            force_vertex=True,
         )
         self.assertTrue(is_v_test)
         self.assertEqual(
