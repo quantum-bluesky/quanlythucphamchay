@@ -1,5 +1,5 @@
 {
-  "app_version": "4.6.1",
+  "app_version": "4.6.2",
   "files": {
     "app.js": {
       "counter": 1,
@@ -43,7 +43,7 @@
     },
     "modules/controllers/reports-admin-controller.js": {
       "counter": 1,
-      "sha256": "4f92b1b75fdfea3cce92ef28dec7a039f34ff05a12175f15dd291fc4e4a5dd92"
+      "sha256": "21c50ea0003adf694c883a935f1b5efacdcf3361555272d3c905803ddfaa3237"
     },
     "modules/controllers/sales-controller.js": {
       "counter": 1,

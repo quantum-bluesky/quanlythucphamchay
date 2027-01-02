@@ -213,6 +213,31 @@ class SessionManager:
     def is_admin(self, token: str | None, *, touch: bool = True) -> bool:
         return self.get_role(token, touch=touch) == "admin"
 
+    def sync_user_permissions(self, users: list[dict] | None) -> None:
+        #Issue200: Đồng bộ ngay quyền user (vd: ai_assistant_use) vào bộ nhớ và các phiên đang đăng nhập
+        perm_by_username: dict[str, list[str]] = {}
+        for user in (users or []):
+            if not isinstance(user, dict):
+                continue
+            uname = str(user.get("username") or "").strip()
+            if not uname:
+                continue
+            perms = [
+                str(permission or "").strip()
+                for permission in (user.get("permissions") or [])
+                if str(permission or "").strip()
+            ]
+            perm_by_username[uname] = sorted(set(perms))
+        for entry in self._users:
+            uname = str(entry.get("username") or "").strip()
+            if uname in perm_by_username:
+                entry["permissions"] = list(perm_by_username[uname])
+        for session in self._sessions.values():
+            if session.get("role") == "user":
+                uname = str(session.get("username") or "").strip()
+                if uname in perm_by_username:
+                    session["permissions"] = list(perm_by_username[uname])
+
 
 class AdminSessionManager(SessionManager):
     def __init__(

@@ -206,6 +206,65 @@ def _normalize_zalo_login_config(raw_zalo, defaults: dict | None = None) -> dict
     }
 
 
+DEFAULT_AI_CONFIG = {
+    "enabled": False,
+    "provider": "gemini",
+    "base_url": "https://generativelanguage.googleapis.com/v1beta",
+    "model": "gemini-2.5-flash",
+    "api_key": "",
+    "timeout_seconds": 35,
+    "max_actions_per_request": 10,
+}
+
+
+def _normalize_ai_config(raw_ai, defaults: dict | None = None) -> dict:
+    #Issue200: Chuẩn hóa cấu hình Trợ lý AI runtime (không đưa api_key thật vào git)
+    defaults = defaults or DEFAULT_AI_CONFIG
+    raw_ai = raw_ai if isinstance(raw_ai, dict) else {}
+    provider = str(raw_ai.get("provider") or defaults.get("provider", "gemini")).strip().lower()
+    if provider not in {"gemini", "openai_compatible"}:
+        provider = "gemini"
+    default_base_url = (
+        "https://generativelanguage.googleapis.com/v1beta"
+        if provider == "gemini"
+        else "https://api.openai.com/v1"
+    )
+    default_model = "gemini-2.5-flash" if provider == "gemini" else "gpt-4o-mini"
+    base_url = str(raw_ai.get("base_url") or defaults.get("base_url") or default_base_url).strip().rstrip("/")
+    if not base_url:
+        base_url = default_base_url
+    model = str(raw_ai.get("model") or defaults.get("model") or default_model).strip() or default_model
+    try:
+        timeout_seconds = int(raw_ai.get("timeout_seconds", defaults.get("timeout_seconds", 35)))
+    except (TypeError, ValueError):
+        timeout_seconds = 35
+    timeout_seconds = max(5, min(120, timeout_seconds))
+    try:
+        max_actions = int(raw_ai.get("max_actions_per_request", defaults.get("max_actions_per_request", 10)))
+    except (TypeError, ValueError):
+        max_actions = 10
+    max_actions = max(1, min(30, max_actions))
+    return {
+        "enabled": bool(raw_ai.get("enabled", defaults.get("enabled", False))),
+        "provider": provider,
+        "base_url": base_url,
+        "model": model,
+        "api_key": str(raw_ai.get("api_key") or defaults.get("api_key", "")).strip(),
+        "timeout_seconds": timeout_seconds,
+        "max_actions_per_request": max_actions,
+    }
+
+
+def resolve_effective_ai_api_key(ai_config: dict | None) -> tuple[str, str]:
+    env_key = str(os.environ.get("AI_API_KEY") or "").strip()
+    if env_key:
+        return env_key, "env"
+    cfg_key = str((ai_config or {}).get("api_key") or "").strip()
+    if cfg_key:
+        return cfg_key, "config"
+    return "", "none"
+
+
 def build_default_system_config(*, use_env_seed: bool) -> dict:
     config = {
         "version": DEFAULT_APP_VERSION,
@@ -235,6 +294,7 @@ def build_default_system_config(*, use_env_seed: bool) -> dict:
         },
         "procurement": _normalize_procurement_config({}),
         "mail": _normalize_mail_config({}),
+        "ai": _normalize_ai_config({}),
         "public_web": _normalize_public_web_config({}),
         "zalo_login": _normalize_zalo_login_config({}),
     }
@@ -330,6 +390,10 @@ def load_system_config(config_path: Path = CONFIG_PATH) -> dict:
         "mail": _normalize_mail_config(
             raw_config.get("mail", {}),
             defaults["mail"],
+        ),
+        "ai": _normalize_ai_config(
+            raw_config.get("ai", {}),
+            defaults["ai"],
         ),
         "public_web": _normalize_public_web_config(
             raw_config.get("public_web", {}),

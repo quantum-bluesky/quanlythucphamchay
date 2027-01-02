@@ -1,3 +1,5 @@
+import { escapeHtml } from "../utils.js";
+
 export function registerReportsAdminControllerEvents(contract) {
   const {
     state,
@@ -382,6 +384,194 @@ export function registerReportsAdminControllerEvents(contract) {
     } finally {
       button.disabled = false;
       button.textContent = "Gửi email thử";
+    }
+  });
+
+  // #Issue200: Quản lý cấu hình kết nối AI (Master Admin) & phân quyền Trợ lý AI theo từng user
+  const aiConfigForm = document.getElementById("adminAiConfigForm");
+  const aiConfigStatus = document.getElementById("adminAiConfigStatus");
+  const aiKeyState = document.getElementById("adminAiKeyState");
+  const aiSaveButton = document.getElementById("adminAiConfigSaveButton");
+  const aiReloadButton = document.getElementById("adminAiConfigReloadButton");
+  const aiTestButton = document.getElementById("adminAiTestButton");
+  const aiUsersList = document.getElementById("adminAiUsersList");
+  const aiUsersSaveButton = document.getElementById("adminAiUsersSaveButton");
+  const aiUsersStatus = document.getElementById("adminAiUsersStatus");
+  let aiConfigLoading = false;
+
+  function setAiField(name, value) {
+    const field = aiConfigForm?.elements.namedItem(name);
+    if (!field) return;
+    if (field.type === "checkbox") field.checked = Boolean(value);
+    else field.value = String(value ?? "");
+  }
+
+  function renderAiUsersList(users = []) {
+    if (!aiUsersList) return;
+    const rows = Array.isArray(users) ? users : [];
+    if (!rows.length) {
+      aiUsersList.innerHTML = '<div class="empty-state">Chưa có tài khoản nhân viên nào trong cấu hình.</div>';
+      return;
+    }
+    aiUsersList.innerHTML = rows.map((u) => {
+      const uname = String(u.username || "").trim();
+      const perms = Array.isArray(u.permissions) ? u.permissions.filter((p) => p !== "ai_assistant_use") : [];
+      const permLabel = perms.length ? perms.join(", ") : "Quyền nghiệp vụ cơ bản";
+      return `
+        <article class="report-card">
+          <div class="report-card-head">
+            <label class="checkbox-label" style="margin:0;">
+              <input type="checkbox" data-ai-user-toggle="${escapeHtml(uname)}" ${u.ai_enabled ? "checked" : ""}>
+              <strong>${escapeHtml(uname)}</strong>
+            </label>
+            <span class="status-pill ${u.ai_enabled ? "paid" : "draft"}">${u.ai_enabled ? "Được dùng AI" : "Tắt AI"}</span>
+          </div>
+          <div class="report-card-row">
+            <span>Phạm vi quyền: ${escapeHtml(permLabel)}</span>
+          </div>
+        </article>
+      `;
+    }).join("");
+  }
+
+  function fillAiConfig(ai = {}, users = [], environment = "—") {
+    setAiField("enabled", ai.enabled);
+    setAiField("provider", ai.provider || "gemini");
+    setAiField("base_url", ai.base_url || "https://generativelanguage.googleapis.com/v1beta");
+    setAiField("model", ai.model || "gemini-2.5-flash");
+    setAiField("api_key", "");
+    setAiField("timeout_seconds", ai.timeout_seconds || 35);
+    setAiField("max_actions_per_request", ai.max_actions_per_request || 10);
+    if (aiKeyState) {
+      if (ai.api_key_source === "env") {
+        aiKeyState.textContent = "Đang dùng API Key từ biến môi trường AI_API_KEY của server (ưu tiên cao nhất).";
+      } else if (ai.has_api_key) {
+        aiKeyState.textContent = "Đã lưu API Key trong cấu hình runtime. Để trống ô khóa để giữ nguyên.";
+      } else {
+        aiKeyState.textContent = "Chưa có API Key. Hãy nhập API Key Gemini hoặc đặt biến môi trường AI_API_KEY.";
+      }
+    }
+    if (aiConfigStatus) {
+      aiConfigStatus.textContent = `Đã tải cấu hình AI hiện hành (${environment || "—"}).`;
+    }
+    renderAiUsersList(users);
+  }
+
+  async function loadAiConfig() {
+    if (!aiConfigForm || aiConfigLoading) return;
+    aiConfigLoading = true;
+    if (aiConfigStatus) aiConfigStatus.textContent = "Đang tải cấu hình AI từ máy chủ...";
+    try {
+      const payload = await actions.apiRequest("/api/admin/ai-config", { showBusy: false });
+      fillAiConfig(payload.ai, payload.users, payload.environment);
+    } catch (error) {
+      if (aiConfigStatus) aiConfigStatus.textContent = `Không tải được cấu hình AI: ${error.message}`;
+    } finally {
+      aiConfigLoading = false;
+    }
+  }
+
+  aiConfigForm?.elements.namedItem("provider")?.addEventListener("change", (event) => {
+    const provider = String(event.target.value || "gemini");
+    const baseInput = aiConfigForm.elements.namedItem("base_url");
+    const modelInput = aiConfigForm.elements.namedItem("model");
+    if (provider === "gemini") {
+      if (baseInput) baseInput.value = "https://generativelanguage.googleapis.com/v1beta";
+      if (modelInput && (!modelInput.value || modelInput.value === "gpt-4o-mini")) modelInput.value = "gemini-2.5-flash";
+    } else {
+      if (baseInput) baseInput.value = "https://api.openai.com/v1";
+      if (modelInput && (!modelInput.value || modelInput.value === "gemini-2.5-flash")) modelInput.value = "gpt-4o-mini";
+    }
+  });
+
+  aiReloadButton?.addEventListener("click", () => {
+    void loadAiConfig();
+  });
+
+  if (adminViewSection && typeof MutationObserver !== "undefined") {
+    new MutationObserver(() => {
+      if (adminViewSection.classList.contains("is-active") && state.admin?.isAdmin) void loadAiConfig();
+    }).observe(adminViewSection, { attributes: true, attributeFilter: ["class"] });
+  }
+
+  document.addEventListener("click", (event) => {
+    if (event.target.closest('[data-menu="admin"]') && state.admin?.isAdmin) {
+      void loadAiConfig();
+    }
+  });
+
+  aiConfigForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (aiSaveButton) aiSaveButton.disabled = true;
+    try {
+      const fd = new FormData(aiConfigForm);
+      const data = await actions.apiRequest("/api/admin/ai-config", {
+        method: "PUT",
+        body: JSON.stringify({
+          enabled: Boolean(aiConfigForm.elements.namedItem("enabled")?.checked),
+          provider: String(fd.get("provider") || "gemini"),
+          base_url: String(fd.get("base_url") || "").trim(),
+          model: String(fd.get("model") || "").trim(),
+          api_key: String(fd.get("api_key") || "").trim(),
+          timeout_seconds: Number(fd.get("timeout_seconds") || 35),
+          max_actions_per_request: Number(fd.get("max_actions_per_request") || 10),
+        }),
+        showBusy: false,
+      });
+      fillAiConfig(data.ai, data.users, data.environment);
+      if (aiConfigStatus) aiConfigStatus.textContent = data.message || "Đã lưu cấu hình Trợ lý AI.";
+      actions.showToast(data.message || "Đã lưu cấu hình Trợ lý AI.");
+    } catch (error) {
+      if (aiConfigStatus) aiConfigStatus.textContent = error.message;
+      actions.showToast(error.message, true);
+    } finally {
+      if (aiSaveButton) aiSaveButton.disabled = false;
+    }
+  });
+
+  aiTestButton?.addEventListener("click", async () => {
+    aiTestButton.disabled = true;
+    const oldText = aiTestButton.textContent;
+    aiTestButton.textContent = "Đang kiểm tra...";
+    if (aiConfigStatus) aiConfigStatus.textContent = "Đang kiểm tra kết nối tới máy chủ AI...";
+    try {
+      const data = await actions.apiRequest("/api/admin/ai-config/test", {
+        method: "POST",
+        body: JSON.stringify({}),
+        showBusy: false,
+      });
+      if (aiConfigStatus) aiConfigStatus.textContent = data.message || "Kết nối AI thành công.";
+      actions.showToast(data.message || "Kết nối AI thành công.");
+    } catch (error) {
+      if (aiConfigStatus) aiConfigStatus.textContent = error.message;
+      actions.showToast(error.message, true);
+    } finally {
+      aiTestButton.disabled = false;
+      aiTestButton.textContent = oldText;
+    }
+  });
+
+  aiUsersSaveButton?.addEventListener("click", async () => {
+    if (!aiUsersList) return;
+    aiUsersSaveButton.disabled = true;
+    try {
+      const toggles = Array.from(aiUsersList.querySelectorAll("[data-ai-user-toggle]")).map((el) => ({
+        username: el.dataset.aiUserToggle,
+        ai_enabled: Boolean(el.checked),
+      }));
+      const data = await actions.apiRequest("/api/admin/ai-users", {
+        method: "PUT",
+        body: JSON.stringify({ users: toggles }),
+        showBusy: false,
+      });
+      renderAiUsersList(data.users);
+      if (aiUsersStatus) aiUsersStatus.textContent = data.message || "Đã lưu phân quyền AI.";
+      actions.showToast(data.message || "Đã lưu phân quyền AI.");
+    } catch (error) {
+      if (aiUsersStatus) aiUsersStatus.textContent = error.message;
+      actions.showToast(error.message, true);
+    } finally {
+      aiUsersSaveButton.disabled = false;
     }
   });
 

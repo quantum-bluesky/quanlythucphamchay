@@ -18,12 +18,20 @@ from pathlib import Path
 from flask import Flask, Response, current_app, jsonify, redirect, request, send_file
 from werkzeug.exceptions import HTTPException
 
+from .ai_assistant import (
+    AI_ASSISTANT_PERMISSION,
+    public_ai_config,
+    test_ai_connection,
+    user_can_use_ai_assistant,
+    validate_ai_base_url,
+)
 from .auth import (
     AdminSessionManager,
     build_port_scoped_cookie_name,
     build_session_cookie_name_candidates,
 )
 from .config import (
+    _normalize_ai_config,
     _normalize_mail_config,
     _normalize_public_web_config,
     load_system_config,
@@ -540,17 +548,25 @@ def create_app(
             except (TypeError, ValueError):
                 return 10
 
+        session_permissions = [
+            str(permission or "").strip()
+            for permission in ((session or {}).get("permissions") or [])
+            if str(permission or "").strip()
+        ]
+        ai_enabled_for_session = bool(session) and user_can_use_ai_assistant(
+            ai_config=config.get("ai"),
+            role=role,
+            permissions=session_permissions,
+        )
+
         return {
             "authenticated": bool(session),
             "username": str((session or {}).get("username") or ""),
             "role": role,
             "admin_path": admin_path,
-            "permissions": [
-                str(permission or "").strip()
-                for permission in ((session or {}).get("permissions") or [])
-                if str(permission or "").strip()
-            ],
+            "permissions": session_permissions,
             "is_admin": role == "admin",
+            "ai_assistant_enabled": ai_enabled_for_session,
             "enable_login": bool(config.get("EnableLogin")),
             "enable_admin_locked_edit": bool(config.get("EnableAdminLockedEdit", False)),
             "session_started_at": str((session or {}).get("started_at") or ""),
@@ -1360,6 +1376,164 @@ def create_app(
         return jsonify({
             "message": "Đã lưu cấu hình gửi mail.",
             "mail": _public_mail_config(mail_config),
+            "environment": APP_ENV,
+        })
+
+    # Issue #200: Quản lý cấu hình kết nối AI (Master Admin) và quyền bật/tắt Trợ lý AI theo từng user
+    def _public_ai_users(config_obj: dict) -> list[dict]:
+        users_out = []
+        for entry in (config_obj.get("users") or []):
+            if not isinstance(entry, dict):
+                continue
+            uname = str(entry.get("username") or "").strip()
+            if not uname:
+                continue
+            perms = [
+                str(p or "").strip()
+                for p in (entry.get("permissions") or [])
+                if str(p or "").strip()
+            ]
+            users_out.append({
+                "username": uname,
+                "permissions": perms,
+                "ai_enabled": AI_ASSISTANT_PERMISSION in set(perms),
+            })
+        return users_out
+
+    @app.get("/api/admin/ai-config")
+    @app.get(f"{admin_path}/api/admin/ai-config")
+    def get_admin_ai_config():
+        auth_error = require_admin_session()
+        if auth_error is not None:
+            return auth_error
+        config = current_app.config["SYSTEM_CONFIG"]
+        return jsonify({
+            "ai": public_ai_config(config.get("ai")),
+            "users": _public_ai_users(config),
+            "environment": APP_ENV,
+        })
+
+    @app.put("/api/admin/ai-config")
+    @app.put(f"{admin_path}/api/admin/ai-config")
+    def update_admin_ai_config():
+        auth_error = require_admin_session()
+        if auth_error is not None:
+            return auth_error
+        config = current_app.config["SYSTEM_CONFIG"]
+        if config is None:
+            return jsonify({"error": "Hệ thống chưa tải cấu hình."}), 500
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Cấu hình Trợ lý AI không hợp lệ."}), 400
+        provider = str(payload.get("provider") or "gemini").strip().lower()
+        if provider not in {"gemini", "openai_compatible"}:
+            return jsonify({"error": "Nhà cung cấp AI không hợp lệ (chỉ hỗ trợ gemini hoặc openai_compatible)."}), 400
+        default_base_url = (
+            "https://generativelanguage.googleapis.com/v1beta"
+            if provider == "gemini"
+            else "https://api.openai.com/v1"
+        )
+        raw_base_url = str(payload.get("base_url") or default_base_url).strip()
+        try:
+            validated_base_url = validate_ai_base_url(raw_base_url, allow_local=False)
+        except ValueError as err:
+            return jsonify({"error": str(err)}), 400
+        model = str(payload.get("model") or "").strip()
+        if not model:
+            return jsonify({"error": "Tên model AI không được để trống."}), 400
+        ai_config = config.setdefault("ai", {})
+        clear_key = bool(payload.get("clear_api_key"))
+        incoming_key = str(payload.get("api_key") or "").strip()
+        effective_stored_key = "" if clear_key else (incoming_key or str(ai_config.get("api_key") or "").strip())
+        raw_ai_config = {
+            "enabled": bool(payload.get("enabled")),
+            "provider": provider,
+            "base_url": validated_base_url,
+            "model": model,
+            "api_key": effective_stored_key,
+            "timeout_seconds": payload.get("timeout_seconds", ai_config.get("timeout_seconds", 35)),
+            "max_actions_per_request": payload.get("max_actions_per_request", ai_config.get("max_actions_per_request", 10)),
+        }
+        normalized = _normalize_ai_config(raw_ai_config, raw_ai_config)
+        config_path = Path(config.get("config_path") or CONFIG_PATH)
+        try:
+            save_system_config({**config, "ai": normalized}, config_path=config_path)
+        except Exception:
+            log_error("Master Admin AI configuration save failed.", exc_info=True)
+            return jsonify({"error": "Không lưu được cấu hình Trợ lý AI."}), 500
+        ai_config.clear()
+        ai_config.update(normalized)
+        actor = current_actor_name() or "unknown"
+        log_info(f"Master Admin {actor} updated AI configuration (provider={normalized['provider']}, model={normalized['model']}, enabled={normalized['enabled']}).")
+        return jsonify({
+            "message": "Đã lưu cấu hình Trợ lý AI.",
+            "ai": public_ai_config(ai_config),
+            "users": _public_ai_users(config),
+            "environment": APP_ENV,
+        })
+
+    @app.post("/api/admin/ai-config/test")
+    @app.post(f"{admin_path}/api/admin/ai-config/test")
+    def test_admin_ai_config():
+        auth_error = require_admin_session()
+        if auth_error is not None:
+            return auth_error
+        config = current_app.config["SYSTEM_CONFIG"]
+        result = test_ai_connection(config.get("ai"))
+        return jsonify({
+            **result,
+            "environment": APP_ENV,
+        }), (200 if result.get("ok") else 400)
+
+    @app.put("/api/admin/ai-users")
+    @app.put(f"{admin_path}/api/admin/ai-users")
+    def update_admin_ai_users():
+        auth_error = require_admin_session()
+        if auth_error is not None:
+            return auth_error
+        config = current_app.config["SYSTEM_CONFIG"]
+        if config is None:
+            return jsonify({"error": "Hệ thống chưa tải cấu hình."}), 500
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict) or not isinstance(payload.get("users"), list):
+            return jsonify({"error": "Danh sách phân quyền user AI không hợp lệ."}), 400
+        desired_by_username: dict[str, bool] = {}
+        for item in payload["users"]:
+            if not isinstance(item, dict):
+                continue
+            uname = str(item.get("username") or "").strip()
+            if uname:
+                desired_by_username[uname] = bool(item.get("ai_enabled"))
+        updated_users = []
+        for entry in (config.get("users") or []):
+            if not isinstance(entry, dict):
+                continue
+            user_copy = dict(entry)
+            uname = str(user_copy.get("username") or "").strip()
+            perms = [
+                str(p or "").strip()
+                for p in (user_copy.get("permissions") or [])
+                if str(p or "").strip()
+            ]
+            if uname in desired_by_username:
+                perms = [p for p in perms if p != AI_ASSISTANT_PERMISSION]
+                if desired_by_username[uname]:
+                    perms.append(AI_ASSISTANT_PERMISSION)
+            user_copy["permissions"] = sorted(set(perms))
+            updated_users.append(user_copy)
+        config_path = Path(config.get("config_path") or CONFIG_PATH)
+        try:
+            save_system_config({**config, "users": updated_users}, config_path=config_path)
+        except Exception:
+            log_error("Master Admin AI user permissions save failed.", exc_info=True)
+            return jsonify({"error": "Không lưu được phân quyền Trợ lý AI cho người dùng."}), 500
+        config["users"] = updated_users
+        current_app.extensions["qltpchay.admin_sessions"].sync_user_permissions(updated_users)
+        actor = current_actor_name() or "unknown"
+        log_info(f"Master Admin {actor} updated AI assistant user permissions.")
+        return jsonify({
+            "message": "Đã cập nhật quyền sử dụng Trợ lý AI theo từng tài khoản.",
+            "users": _public_ai_users(config),
             "environment": APP_ENV,
         })
 

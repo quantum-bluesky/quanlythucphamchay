@@ -1274,6 +1274,50 @@
             </div>
           </section>
 
+          <section class="sales-card" id="adminAiConfigSection">
+            <div class="subheading">
+              <div>
+                <p class="panel-kicker">Trợ lý AI Vận hành</p>
+                <h3>Cấu hình kết nối AI &amp; Phân quyền User</h3>
+              </div>
+            </div>
+            <p class="cart-line-note">Cấu hình được lưu vào file runtime (ngoài Git) và ưu tiên biến môi trường <code>AI_API_KEY</code> nếu có. API Key đã lưu không bao giờ hiển thị lại; để trống ô khóa nếu muốn giữ nguyên.</p>
+            <form id="adminAiConfigForm" class="admin-mail-config-form">
+              <label class="checkbox-label"><input id="adminAiEnabled" name="enabled" type="checkbox"> Bật Trợ lý AI toàn hệ thống</label>
+              <label for="adminAiProvider">Nhà cung cấp AI
+                <select id="adminAiProvider" name="provider">
+                  <option value="gemini">Google Gemini API (Khuyên dùng - tiếng Việt &amp; đọc ảnh)</option>
+                  <option value="openai_compatible">OpenAI-compatible API</option>
+                </select>
+              </label>
+              <label for="adminAiBaseUrl">URL máy chủ AI (HTTPS)<input id="adminAiBaseUrl" name="base_url" type="url" autocomplete="off" placeholder="https://generativelanguage.googleapis.com/v1beta"></label>
+              <label for="adminAiModel">Model AI<input id="adminAiModel" name="model" type="text" autocomplete="off" placeholder="gemini-2.5-flash" required></label>
+              <label for="adminAiApiKey">API Key<input id="adminAiApiKey" name="api_key" type="password" autocomplete="new-password" placeholder="Để trống nếu giữ API Key đã lưu"></label>
+              <p id="adminAiKeyState" class="panel-note" role="status">Đang tải trạng thái API Key...</p>
+              <label for="adminAiTimeout">Timeout (giây)<input id="adminAiTimeout" name="timeout_seconds" type="number" min="5" max="120" value="35"></label>
+              <label for="adminAiMaxActions">Số hành động tối đa / lượt<input id="adminAiMaxActions" name="max_actions_per_request" type="number" min="1" max="30" value="10"></label>
+              <div class="row-actions">
+                <button id="adminAiConfigSaveButton" type="submit" class="primary-button compact-button">Lưu cấu hình AI</button>
+                <button type="button" id="adminAiConfigReloadButton" class="ghost-button compact-button">Tải lại</button>
+                <button type="button" id="adminAiTestButton" class="ghost-button compact-button">Kiểm tra kết nối AI</button>
+              </div>
+            </form>
+            <p id="adminAiConfigStatus" class="panel-note" role="status" aria-live="polite">Chưa tải cấu hình AI.</p>
+            <hr style="border: 0; border-top: 1px solid var(--line, #e5e7eb); margin: 14px 0;">
+            <div class="subheading">
+              <div>
+                <p class="panel-kicker">Phân quyền theo tài khoản</p>
+                <h4>Cho phép dùng Trợ lý AI theo từng User</h4>
+              </div>
+            </div>
+            <p class="panel-note">Master Admin luôn có quyền dùng Trợ lý AI khi hệ thống bật AI. Các tài khoản thường chỉ dùng được khi được cấp quyền bên dưới và luôn bị giới hạn theo đúng quyền của tài khoản đó.</p>
+            <div id="adminAiUsersList" class="report-list" style="margin-top: 8px;"></div>
+            <div class="row-actions" style="margin-top: 10px;">
+              <button type="button" id="adminAiUsersSaveButton" class="secondary-button compact-button">Lưu phân quyền AI cho User</button>
+            </div>
+            <p id="adminAiUsersStatus" class="panel-note" role="status" aria-live="polite"></p>
+          </section>
+
           <section class="sales-card">
             <div class="subheading">
               <div>
