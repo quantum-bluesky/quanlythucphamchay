@@ -27,6 +27,7 @@ from .ai_assistant import (
     encrypt_ai_secret,
     execute_ai_action_plan,
     mask_api_key,
+    normalize_ai_model_id,
     public_ai_config,
     request_ai_action_plan,
     resolve_ai_runtime_for_user,
@@ -1464,6 +1465,8 @@ def create_app(
         model = str(payload.get("model") or "").strip()
         if not model:
             return jsonify({"error": "Tên model AI không được để trống."}), 400
+        if provider == "gemini":
+            model = normalize_ai_model_id(model)
         ai_config = config.setdefault("ai", {})
         clear_key = bool(payload.get("clear_api_key"))
         incoming_key = str(payload.get("api_key") or "").strip()
@@ -2056,7 +2059,7 @@ def create_app(
         if not isinstance(payload, dict):
             return jsonify({"error": "Dữ liệu đăng ký tài khoản Gemini không hợp lệ."}), 400
         account_label = str(payload.get("account_label") or "").strip()
-        model = str(payload.get("model") or "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+        model = normalize_ai_model_id(str(payload.get("model") or "gemini-2.5-flash").strip())
         raw_api_key = str(payload.get("api_key") or "").strip()
         if not account_label:
             return jsonify({"error": "Vui lòng nhập email hoặc tên tài khoản Google Gemini của bạn."}), 400

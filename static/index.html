@@ -1292,7 +1292,15 @@
                 </select>
               </label>
               <label for="adminAiBaseUrl">URL máy chủ AI (HTTPS)<input id="adminAiBaseUrl" name="base_url" type="url" autocomplete="off" placeholder="https://generativelanguage.googleapis.com/v1beta"></label>
-              <label for="adminAiModel">Model AI<input id="adminAiModel" name="model" type="text" autocomplete="off" placeholder="gemini-2.5-flash" required></label>
+              <label for="adminAiModel">Model AI<input id="adminAiModel" name="model" type="text" list="aiGeminiModelSuggestions" autocomplete="off" placeholder="gemini-2.5-flash" required></label>
+              <datalist id="aiGeminiModelSuggestions">
+                <option value="gemini-2.5-flash"></option>
+                <option value="gemini-2.5-flash-lite"></option>
+                <option value="gemini-3.5-flash"></option>
+                <option value="gemini-3.5-flash-lite"></option>
+                <option value="gemini-3-flash-preview"></option>
+                <option value="gemini-2.5-pro"></option>
+              </datalist>
               <label for="adminAiApiKey">API Key hệ thống<input id="adminAiApiKey" name="api_key" type="password" autocomplete="new-password" placeholder="Để trống nếu giữ API Key đã lưu"></label>
               <p id="adminAiKeyState" class="panel-note" role="status">Đang tải trạng thái API Key...</p>
               <label for="adminAiTimeout">Timeout (giây)<input id="adminAiTimeout" name="timeout_seconds" type="number" min="5" max="120" value="35"></label>
@@ -1648,12 +1656,12 @@
               <input id="aiMyCredAccountLabel" name="account_label" type="text" maxlength="120" placeholder="VD: nguyenvana@gmail.com" required>
             </label>
             <label>
-              <span>Model Gemini</span>
-              <input id="aiMyCredModel" name="model" type="text" value="gemini-2.5-flash" required>
+              <span>Model Gemini (mã model chuẩn, VD: gemini-2.5-flash)</span>
+              <input id="aiMyCredModel" name="model" type="text" list="aiGeminiModelSuggestions" value="gemini-2.5-flash" required>
             </label>
             <label>
               <span>Gemini API Key cá nhân (mã hóa bảo mật)</span>
-              <input id="aiMyCredApiKey" name="api_key" type="password" autocomplete="new-password" placeholder="Dán API Key từ aistudio.google.com" required>
+              <input id="aiMyCredApiKey" name="api_key" type="password" autocomplete="new-password" placeholder="Key Google AI Studio (AIza...) hoặc Vertex AI Express (AQ....)" required>
             </label>
             <div class="action-row" style="display: flex; gap: 8px; flex-wrap: wrap;">
               <button type="submit" id="aiMyCredSubmitBtn" class="primary-button compact-button">Gửi Admin phê duyệt</button>

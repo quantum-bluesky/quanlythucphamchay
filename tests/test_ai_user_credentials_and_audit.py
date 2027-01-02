@@ -7,9 +7,13 @@ from unittest.mock import patch
 
 from qltpchay.ai_assistant import (
     AI_ASSISTANT_PERMISSION,
+    _build_gemini_endpoint,
+    _classify_ai_http_error,
     decrypt_ai_secret,
     encrypt_ai_secret,
+    is_vertex_express_api_key,
     mask_api_key,
+    normalize_ai_model_id,
 )
 from qltpchay.config import load_system_config, save_system_config
 from qltpchay.flask_app import create_app
@@ -302,6 +306,68 @@ class AiUserCredentialsAndAuditTests(unittest.TestCase):
         self.assertEqual(del_res.status_code, 200)
         self.assertTrue(del_res.get_json()["deleted"])
         self.assertIsNone(staff_client.get("/api/ai/my-credential").get_json()["credential"])
+
+    def test_issue203_model_normalization_vertex_express_routing_and_error_classification(self) -> None:
+        self.assertEqual(normalize_ai_model_id("Gemini 3.5 Flash Lite"), "gemini-3.5-flash-lite")
+        self.assertEqual(normalize_ai_model_id("models/Gemini-2.5-Flash"), "gemini-2.5-flash")
+        self.assertEqual(normalize_ai_model_id("gemini-2.5-flash-lite"), "gemini-2.5-flash-lite")
+
+        self.assertTrue(is_vertex_express_api_key("AQ.Ab8RN6MockVertexKey123456"))
+        self.assertFalse(is_vertex_express_api_key("AIzaSyMockAIStudioKey123456"))
+
+        url_vertex, is_v = _build_gemini_endpoint(
+            "https://generativelanguage.googleapis.com/v1beta",
+            "Gemini 3.5 Flash Lite",
+            "AQ.Ab8RN6MockVertexKey123456",
+            action="generateContent",
+        )
+        self.assertTrue(is_v)
+        self.assertEqual(
+            url_vertex,
+            "https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-3.5-flash-lite:generateContent",
+        )
+
+        url_vertex_test, is_v_test = _build_gemini_endpoint(
+            "https://generativelanguage.googleapis.com/v1beta",
+            "Gemini 3.5 Flash Lite",
+            "AQ.Ab8RN6MockVertexKey123456",
+            action="get_model",
+        )
+        self.assertTrue(is_v_test)
+        self.assertEqual(
+            url_vertex_test,
+            "https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-3.5-flash-lite:countTokens",
+        )
+
+        url_studio, is_v_studio = _build_gemini_endpoint(
+            "https://generativelanguage.googleapis.com/v1beta",
+            "Gemini 2.5 Flash",
+            "AIzaSyMockAIStudioKey123456",
+            action="generateContent",
+        )
+        self.assertFalse(is_v_studio)
+        self.assertEqual(
+            url_studio,
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        )
+
+        msg_invalid_key, tag1 = _classify_ai_http_error(
+            400,
+            json.dumps({"error": {"code": 400, "message": "API key not valid.", "details": [{"reason": "API_KEY_INVALID"}]}}),
+            model="gemini-2.5-flash",
+            provider="gemini",
+        )
+        self.assertEqual(tag1, "API_KEY_INVALID")
+        self.assertIn("API Key AI không hợp lệ", msg_invalid_key)
+
+        msg_not_found, tag2 = _classify_ai_http_error(
+            404,
+            json.dumps({"error": {"code": 404, "status": "NOT_FOUND", "message": "Publisher model not found"}}),
+            model="gemini-9.9-fake",
+            provider="gemini",
+        )
+        self.assertEqual(tag2, "NOT_FOUND")
+        self.assertIn("gemini-9.9-fake", msg_not_found)
 
 
 if __name__ == "__main__":
